@@ -244,7 +244,7 @@ Accepts `1`, `true`, `yes` or `on` for true, and `0`, `false`, `no` or `off` for
 Omit it for false.
 
 When true, the server registers only tools whose `readOnlyHint` annotation is `true`. That
-leaves 13 of the 30 tools. Use it for a monitoring agent that must not touch a live
+leaves 12 of the 30 tools. Use it for a monitoring agent that must not touch a live
 broadcast.
 
 ### Unknown values fail closed
@@ -285,10 +285,15 @@ Three conventions run through every entry below.
 - Annotations are hints for the client, not enforcement. The MCP specification tells
   clients to treat them as untrusted. Authorisation is always enforced on the server.
 
-Every tool sets `readOnlyHint`, `destructiveHint` and `openWorldHint`. `openWorldHint` is
-`true` when the tool can change what viewers of a public stream see, directly or through
-[autoSynch](#autosynch-and-synced), or fetches from an outside URL. `destructiveHint` is
-`true` when another call cannot undo the change.
+Every tool sets all four hints, `readOnlyHint`, `destructiveHint`, `idempotentHint` and
+`openWorldHint`, to `true` or `false`. `readOnlyHint` is `true` for retrieval or computation
+that changes nothing you manage. `livereacting_validate_destinations` is not read-only,
+because renewing an expired login is part of that check. `destructiveHint` is `false` only for writes that add
+something: a write that overwrites, replaces what is on air, cancels, deletes or publishes is
+`true`, even when another call can undo it. `openWorldHint` is `true` when the tool can change
+what viewers of a public stream see, directly or through [autoSynch](#autosynch-and-synced),
+acts on a public platform, or fetches from an outside URL. `idempotentHint` is `true` when a
+repeat with the same arguments has no further effect.
 
 Each tool lists a finer scope for a future split. Nothing enforces it today: an API key and
 the OAuth scope `livereacting` both grant everything.
@@ -306,7 +311,7 @@ the account.
 `livereacting_update_project` need. A destination cannot be created from here. The customer
 connects one in the LiveReacting Studio.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `destinations:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `destinations:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -345,7 +350,7 @@ An expired YouTube access token is renewed during this check when the account st
 refresh token, so a login that has expired can still answer `valid: true`. When the renewal
 fails, the customer reconnects the destination in the LiveReacting Studio.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `destinations:read`.
+**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `destinations:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -374,7 +379,7 @@ stream: its video format, its destinations, and the scenes that hold the content
 **Use it** when the customer names a stream but you do not have its id. For the detail of
 one project use `livereacting_get_project`.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `projects:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `projects:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -405,7 +410,7 @@ stream. For the live state of a running stream use `livereacting_get_stream_stat
 instead, which reads the broadcast snapshot rather than the project. For scenes prefer
 `livereacting_get_scenes`, which pages properly.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `projects:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `projects:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -429,6 +434,8 @@ instead, which reads the broadcast snapshot rather than the project. For scenes 
 | `duration` | `{ manual, planned, elapsed, remaining }`. `elapsed` is non-null only while `LIVE` |
 | `liveStatus` | `LIVE`, `PREPARING`, `SCHEDULED` or `OFFLINE` |
 | `activeLiveId` | The running broadcast's id, or null |
+| `lastSoftRestartAt` | ISO 8601, when the customer's last soft restart of the running broadcast was sent (Studio or API), or null. Restarts by our team or by automatic recovery do not set it |
+| `lastHardRestartAt` | ISO 8601, when the last hard restart of the running broadcast was sent, from any source (Studio, API, our team or automatic recovery), or null |
 | `viewers`, `peakViewers` | Null unless a broadcast is `LIVE` or `PREPARING` |
 | `scheduledLivesCount` | Future schedules |
 | `destinations[]` | `provider` and `name` always. While live, also `status`, `viewingUrl`, `viewers`, `peakViewers` and `error` when each has a value |
@@ -506,8 +513,10 @@ while it is on air: `format`, `duration`, `audioQuality`, `destinationIds` and
 `youtubeAdvancedSettings`. To change any of those, stop the stream with
 `livereacting_stop_stream` or cancel the schedule with `livereacting_cancel_schedules`
 first. `name`, `title`, `description` and `autoSynch` can be changed at any time.
+Changes to `title` or `description` can also update the broadcast on its destination
+platforms, including a scheduled broadcast.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`. Sending the same fields
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`, `openWorldHint: true`. Sending the same fields
 twice leaves the same result. **Scope** `projects:write`.
 
 | Input | Type | Required | Meaning |
@@ -543,7 +552,7 @@ goes out on air. A project can have no active scene at all, because a scene crea
 `livereacting_set_playlist`, and to find the scene id before
 `livereacting_activate_scene`.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `projects:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `projects:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -630,7 +639,7 @@ Make one scene the active scene, so its content is what goes out on air.
 active at a time, and activating a scene deactivates the previous one. A project with no
 active scene plays nothing, so activate one before starting a stream.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`. Calling it again for the
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`, `openWorldHint: true`. Calling it again for the
 same scene changes nothing, so it is safe to repeat. **Scope** `projects:write`.
 
 | Input | Type | Required | Meaning |
@@ -672,7 +681,7 @@ Every file must have finished importing and encoding. On the first-scene path th
 validated before anything is created, so a bad file id does not leave an empty active scene
 behind.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`, `openWorldHint: true`. Calling it twice creates
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`. Calling it twice creates
 two scenes. **Scope** `projects:write`.
 
 | Input | Type | Required | Meaning |
@@ -689,6 +698,23 @@ two scenes. **Scope** `projects:write`.
 | `loop` | boolean | no | Repeat the playlist forever. Defaults to `true`. Pass `false` for a clip that must play once. Ignored when this scene auto-switches into another one |
 | `volume` | number 0 to 10 | no | Playback volume. Defaults to 10 |
 | `previousSceneId` | id | no | Which existing scene auto-switches into the new one. Defaults to the last scene in the project. Ignored when the project has no scenes yet |
+| `adPlaceholder` | object or null | no | The video that plays during ad breaks. Leave it out for none. `null` removes it. See below |
+| `fade` | boolean | no | `true` makes each video fade out and the next one fade in, picture and sound. The videos do not overlap, so the playlist keeps its length. Defaults to `false` |
+| `fadeDuration` | number | no | Length of the fade in seconds: `0.5`, `1`, `1.5` or `2`. Defaults to 1. The fade-out and the fade-in each take this long. It has an effect only when `fade` is `true` |
+| `adPlaceholder.enabled` | boolean | yes, with `adPlaceholder` | `true` plays a placeholder video during every ad break. `false` turns it off |
+| `adPlaceholder.fileId` | id | no | One placeholder video. Ignored when `files` is sent |
+| `adPlaceholder.files` | array, up to 40 entries | no | Several placeholder videos, each video once. Each entry is `{ fileId }`. When both `files` and `fileId` are sent, `files` wins |
+| `adPlaceholder.shuffle` | boolean | no | `false` (default) plays the videos in list order. `true` plays every video once per round, in a new random order each round. It has an effect only with 3 or more videos |
+
+**Ad-break placeholder.** One placeholder video plays per ad break, and it loops to fill the
+break. With `enabled: true`, send `fileId` for one video or `files` for several. Every video
+must have finished importing and encoding. A video that cannot be used is refused like a
+playlist file, and no scene is left behind. The value is replaced as a whole, so always send
+the complete object. To change only `shuffle`, send the whole object again, including
+`enabled` and `files`. `{ enabled: true, shuffle: true }` alone is refused. A new
+list or a new order starts again from the first video. This is separate from the playlist's
+own shuffle. If a placeholder video cannot be played, the next video in the rotation plays in
+the same break; if none can be played, the main video continues.
 
 `loop` defaults to `true` here, which is not the REST default. A 24/7 channel needs it on,
 and a playlist that plays once and goes quiet is the most expensive mistake this tool can
@@ -714,13 +740,19 @@ The scene the previous one now switches into is the one in `scene`.
 tool adds guidance naming the encode tools), `PROJECT_FILE_LIMIT_REACHED`,
 `SCENE_LIMIT_REACHED`, `LAYER_LIMIT_REACHED`, `NO_PLAYLIST_LAYER` when the previous scene
 holds no video playlist, `ADPOINT_OVERLAP`, and `CONFLICT` when the previous layer changed
-during the call.
+during the call. For `adPlaceholder` the errors are `FILE_NOT_FOUND`, `INVALID_FILE_TYPE` and
+`FILE_NOT_USABLE`, and `VALIDATION_ERROR` for more than 40 videos or a repeated video. With
+`files`, the error details name the failing video in `fileId`.
 
 ---
 
 #### `livereacting_add_layer`
 
 Add one layer to a scene that already exists.
+
+If `autoSynch` is on and the project is streaming, this copies the full saved project
+configuration to the running stream. It can overwrite changes made only to the live
+stream, including settings of existing layers.
 
 **Use it** to put a playlist into a scene that has none, for example a scene made by
 `livereacting_manage_scene`, or a background music track alongside a video playlist. For a
@@ -732,7 +764,7 @@ Three layer types can be created. `videoPlaylist` and `audioPlaylist` hold a lis
 `video` holds a single file. Text, image and interactive layers are readable with
 `livereacting_get_layer` but can only be created in the LiveReacting Studio.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`, `openWorldHint: true`. Calling it twice adds two
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`. Calling it twice adds two
 layers. After a timeout, read the scene with `livereacting_get_scenes` to see whether the
 layer arrived, rather than calling again. **Scope** `projects:write`.
 
@@ -746,10 +778,14 @@ layer arrived, rather than calling again. **Scope** `projects:write`.
 | `settings.fileId` | id | `video` only | The single file this layer plays. Required for that type |
 | `settings.loop` | boolean | no | Defaults to `true` for a playlist and `false` for a single video |
 | `settings.volume` | number 0 to 10 | no | Defaults to 10 |
+| `settings.adPlaceholder` | object or null | no | `videoPlaylist` only. The video that plays during ad breaks. Same shape and rules as `adPlaceholder` in `livereacting_create_scene_with_playlist`: `fileId` for one video or `files` for up to 40 (`files` wins), and `shuffle` |
+| `settings.fade` | boolean | no | `videoPlaylist` and `video` only. For a video playlist: `true` makes each video fade out and the next one fade in, picture and sound. The videos do not overlap, so the playlist keeps its length. Defaults to `false`. For a single video: `true` makes it fade out and back in each time it restarts, and it has an effect only with `loop: true` |
+| `settings.fadeDuration` | number | no | `videoPlaylist` and `video` only. Length of the fade in seconds: `0.5`, `1`, `1.5` or `2`. Defaults to 1. The fade-out and the fade-in each take this long. It has an effect only when `fade` is `true` |
 
 The settings are applied strictly by type, but by dropping rather than by refusing. A `video`
-layer drops a `files` array and a playlist layer drops `fileId`, in both cases silently. Send
-the field the type uses.
+layer drops a `files` array and a playlist layer drops `fileId`, in both cases silently. An
+`audioPlaylist` or `video` layer also drops `adPlaceholder`, and an `audioPlaylist` layer drops
+`fade` and `fadeDuration`. Send the field the type uses.
 
 A playlist created without `settings.files` is a valid empty playlist, not an error. Fill it in
 the same call, or afterwards with `livereacting_set_playlist`.
@@ -766,7 +802,9 @@ broadcast reads the project when it starts, so it reports `false` and needs no s
 **Errors** `PROJECT_NOT_FOUND`, `SCENE_NOT_FOUND`, `FILE_REQUIRED` when a `video` layer has
 no `fileId`, `FILE_NOT_FOUND`, `FILE_NOT_USABLE` for a `video` layer or `FILES_NOT_USABLE` for
 a playlist, `INVALID_FILE_TYPE` when a `video` layer is given a file that is not a video,
-`PROJECT_FILE_LIMIT_REACHED`, `LAYER_LIMIT_REACHED`, `ADPOINT_OVERLAP`.
+`PROJECT_FILE_LIMIT_REACHED`, `LAYER_LIMIT_REACHED`, `ADPOINT_OVERLAP`. For
+`adPlaceholder`, `INVALID_FILE_TYPE`, `FILE_NOT_USABLE` and `VALIDATION_ERROR` as in
+`livereacting_create_scene_with_playlist`.
 
 ---
 
@@ -787,7 +825,7 @@ This reads the saved layer document, not the running stream. On a live broadcast
 document can lag what viewers see, so `currentItem` and each item's `isPlaying` are not
 evidence of what is on air right now.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `projects:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `projects:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -810,11 +848,14 @@ evidence of what is on air right now.
 A non-playlist layer returns `layer` only.
 
 A video playlist's `settings` also carry `volume`, `loop`, `nextScene`, `showFileName`,
-`showProgressBar`, `textStylePreset`, `textStyles`, `shuffle`, `namePosition` and
-`adPlaceholder`. An audio playlist carries the same list without `namePosition` and
+`showProgressBar`, `textStylePreset`, `textStyles`, `shuffle`, `fade`, `fadeDuration`, `namePosition` and
+`adPlaceholder`. `adPlaceholder` is null when no placeholder is set. Otherwise its `enabled`,
+`fileId`, `fileName` and `duration` describe the first placeholder video. For a pool of 2 or
+more videos it also carries `files` (`fileId`, `fileName` and `duration` of each video, in play
+order) and `shuffle`. A single placeholder has neither. An audio playlist carries the same list without `fade`, `fadeDuration`, `namePosition` and
 `adPlaceholder`, adds `showCoverImage` and `coverImageSize`, and its items have no
 `adPoints`. A `video` layer's settings are `fileId`, `fileName`, `volume`, `loop`,
-`nextScene`, `isPlaying` and `duration`.
+`nextScene`, `fade`, `fadeDuration`, `isPlaying` and `duration`.
 
 **Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`.
 
@@ -855,6 +896,9 @@ layer with `livereacting_get_layer` rather than calling again. **Scope** `projec
 | `loop` | boolean | no | Repeat forever. Refused while the layer auto-switches into another scene, unless the same call sends `autoSwitchToSceneId: null` |
 | `volume` | number 0 to 10 | no | Playback volume |
 | `autoSwitchToSceneId` | id or null | no | What happens when the playlist ends. A scene id makes it switch to that scene and turns `loop` off. `null` removes the switch; send `loop: true` with it to make the playlist repeat instead. Leave it out to keep the current setting |
+| `adPlaceholder` | object or null | no | `videoPlaylist` only. The video that plays during ad breaks. Same shape and rules as `adPlaceholder` in `livereacting_create_scene_with_playlist`. It replaces the whole current setting, and `null` removes it. Leave it out to keep the current one |
+| `fade` | boolean | no | `videoPlaylist` only. `true` makes each video fade out and the next one fade in, picture and sound. The videos do not overlap, so the playlist keeps its length. Leave it out to keep the current setting |
+| `fadeDuration` | number | no | `videoPlaylist` only. Length of the fade in seconds: `0.5`, `1`, `1.5` or `2`. The fade-out and the fade-in each take this long. It has an effect only when `fade` is `true`. Leave it out to keep the current setting |
 
 The `files` entry shape is the same as `livereacting_create_scene_with_playlist`.
 
@@ -886,7 +930,9 @@ when you pass `loop: true` on a layer that auto-switches without also sending
 `autoSwitchToSceneId: null`. Sending `loop: true` together with a scene id is refused with
 `VALIDATION_ERROR`. The tool also refuses with `VALIDATION_ERROR` when
 the layer has no playlist at all, naming the layer's real type, because the REST layer would
-otherwise ignore the write and still answer 200.
+otherwise ignore the write and still answer 200. It does the same when you send `adPlaceholder`,
+`fade` or `fadeDuration` for an audio playlist. For `adPlaceholder` the other errors are `INVALID_FILE_TYPE` and
+`FILE_NOT_USABLE`.
 
 ---
 
@@ -1005,6 +1051,8 @@ See [polling](#polling).
 | `projectId`, `name` | Which project this is |
 | `status` | `LIVE`, `PREPARING`, `SCHEDULED` or `OFFLINE` |
 | `activeLiveId` | The running broadcast's id, or null |
+| `lastSoftRestartAt` | ISO 8601, when the customer's last soft restart of the running broadcast was sent (Studio or API), or null. Restarts by our team or by automatic recovery do not set it |
+| `lastHardRestartAt` | ISO 8601, when the last hard restart of the running broadcast was sent, from any source (Studio, API, our team or automatic recovery), or null |
 | `scheduledLivesCount` | How many future schedules exist |
 | `unsyncedLive` | True when the project holds edits the broadcast has not received |
 | `manualDuration` | True when the project runs until stopped, up to the plan's maximum stream length |
@@ -1081,7 +1129,7 @@ Four rules the API will otherwise only teach you by refusing the call.
    The dates are sorted and checked in pairs, and a shorter gap is refused with a message
    naming the earliest time the later run can take.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`, `openWorldHint: true`.
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`.
 **Scope** `streams:write`.
 
 | Input | Type | Required | Meaning |
@@ -1123,7 +1171,7 @@ This only ever touches `SCHEDULED` broadcasts. It cannot stop a running one. Use
 `livereacting_stop_stream` for that. Cancelling cannot be undone. The schedule has to be
 created again.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`, `openWorldHint: false`.
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`, `openWorldHint: true`.
 **Scope** `streams:write`.
 
 | Input | Type | Required | Meaning |
@@ -1160,7 +1208,7 @@ Push the project's current setup to the broadcast that is running now.
 stream by themselves. A running stream uses the copy of the project it was started with, so
 edits made while it runs are invisible to viewers until they are synced.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`.
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`, `openWorldHint: true`.
 Syncing twice has the same effect as once. **Scope** `streams:write`.
 
 | Input | Type | Required | Meaning |
@@ -1220,7 +1268,7 @@ cannot go in a playlist until the problem is fixed, which usually means encoding
 To add a file, use `livereacting_upload_file` for a local file, `livereacting_import_from_url`
 for a direct link, or `livereacting_import_media` for a Google Drive, Dropbox or YouTube link.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `media:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `media:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -1260,7 +1308,7 @@ Read one file from the media library by id.
 needs `livereacting_encode_media` before it can be streamed. To list files use
 `livereacting_list_media`.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `media:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `media:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -1498,7 +1546,7 @@ Queue video files for encoding so they can be streamed.
 Encoding runs in the background. This returns immediately. Poll
 `livereacting_get_encode_status` to find out when the files are ready.
 
-**Annotations** `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`, `openWorldHint: false`.
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: false`.
 Queueing a file that is already queued or encoding is skipped rather than duplicated, but a
 file that has already finished encoding is encoded again. After a timeout, check
 `livereacting_get_encode_status` before you call this again. **Scope** `media:write`.
@@ -1534,7 +1582,7 @@ Read `done`, or `summary`, to decide whether to keep waiting. An empty `encoding
 not mean the work finished: an `offset` past the end of the list returns no rows while files
 are still queued.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `media:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `media:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -1583,7 +1631,7 @@ moment.
 
 There is no CSV export here. Use the REST API for that.
 
-**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`. **Scope** `analytics:read`.
+**Annotations** `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`. **Scope** `analytics:read`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
@@ -1962,6 +2010,7 @@ Everything else has to be fixed in the Studio.
 | Scenes per project | 300 |
 | Layers per project | 800 |
 | Files per playlist | 600 |
+| Ad-break placeholder videos per video playlist | 40, each video once |
 | Playlist files per project | 7000, summed across every video and audio playlist |
 | Scheduled dates per call | 50 |
 | Destinations per project | 50 |
