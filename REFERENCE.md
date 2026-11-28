@@ -781,11 +781,14 @@ layer arrived, rather than calling again. **Scope** `projects:write`.
 | `settings.adPlaceholder` | object or null | no | `videoPlaylist` only. The video that plays during ad breaks. Same shape and rules as `adPlaceholder` in `livereacting_create_scene_with_playlist`: `fileId` for one video or `files` for up to 40 (`files` wins), and `shuffle` |
 | `settings.fade` | boolean | no | `videoPlaylist` and `video` only. For a video playlist: `true` makes each video fade out and the next one fade in, picture and sound. The videos do not overlap, so the playlist keeps its length. Defaults to `false`. For a single video: `true` makes it fade out and back in each time it restarts, and it has an effect only with `loop: true` |
 | `settings.fadeDuration` | number | no | `videoPlaylist` and `video` only. Length of the fade in seconds: `0.5`, `1`, `1.5` or `2`. Defaults to 1. The fade-out and the fade-in each take this long. It has an effect only when `fade` is `true` |
+| `settings.crossfade` | boolean | no | `audioPlaylist` only. `true` makes the next song start while the last seconds of the current one still play. The two songs overlap, so one loop of the playlist gets shorter by the crossfade at each change. Defaults to `false` |
+| `settings.crossfadeDuration` | number | no | `audioPlaylist` only. Length of the crossfade in seconds: `1`, `2`, `3`, `5`, `8` or `10`. Defaults to 3. It has an effect only when `crossfade` is `true` |
 
 The settings are applied strictly by type, but by dropping rather than by refusing. A `video`
 layer drops a `files` array and a playlist layer drops `fileId`, in both cases silently. An
 `audioPlaylist` or `video` layer also drops `adPlaceholder`, and an `audioPlaylist` layer drops
-`fade` and `fadeDuration`. Send the field the type uses.
+`fade` and `fadeDuration`. A `videoPlaylist` or `video` layer drops `crossfade` and
+`crossfadeDuration`. Send the field the type uses.
 
 A playlist created without `settings.files` is a valid empty playlist, not an error. Fill it in
 the same call, or afterwards with `livereacting_set_playlist`.
@@ -853,7 +856,7 @@ A video playlist's `settings` also carry `volume`, `loop`, `nextScene`, `showFil
 `fileId`, `fileName` and `duration` describe the first placeholder video. For a pool of 2 or
 more videos it also carries `files` (`fileId`, `fileName` and `duration` of each video, in play
 order) and `shuffle`. A single placeholder has neither. An audio playlist carries the same list without `fade`, `fadeDuration`, `namePosition` and
-`adPlaceholder`, adds `showCoverImage` and `coverImageSize`, and its items have no
+`adPlaceholder`, adds `showCoverImage`, `coverImageSize`, `crossfade` and `crossfadeDuration`, and its items have no
 `adPoints`. A `video` layer's settings are `fileId`, `fileName`, `volume`, `loop`,
 `nextScene`, `fade`, `fadeDuration`, `isPlaying` and `duration`.
 
@@ -899,6 +902,8 @@ layer with `livereacting_get_layer` rather than calling again. **Scope** `projec
 | `adPlaceholder` | object or null | no | `videoPlaylist` only. The video that plays during ad breaks. Same shape and rules as `adPlaceholder` in `livereacting_create_scene_with_playlist`. It replaces the whole current setting, and `null` removes it. Leave it out to keep the current one |
 | `fade` | boolean | no | `videoPlaylist` only. `true` makes each video fade out and the next one fade in, picture and sound. The videos do not overlap, so the playlist keeps its length. Leave it out to keep the current setting |
 | `fadeDuration` | number | no | `videoPlaylist` only. Length of the fade in seconds: `0.5`, `1`, `1.5` or `2`. The fade-out and the fade-in each take this long. It has an effect only when `fade` is `true`. Leave it out to keep the current setting |
+| `crossfade` | boolean | no | `audioPlaylist` only. `true` makes the next song start while the last seconds of the current one still play. The two songs overlap, so one loop of the playlist gets shorter by the crossfade at each change. Leave it out to keep the current setting |
+| `crossfadeDuration` | number | no | `audioPlaylist` only. Length of the crossfade in seconds: `1`, `2`, `3`, `5`, `8` or `10`. It has an effect only when `crossfade` is `true`. Leave it out to keep the current setting |
 
 The `files` entry shape is the same as `livereacting_create_scene_with_playlist`.
 
@@ -931,7 +936,8 @@ when you pass `loop: true` on a layer that auto-switches without also sending
 `VALIDATION_ERROR`. The tool also refuses with `VALIDATION_ERROR` when
 the layer has no playlist at all, naming the layer's real type, because the REST layer would
 otherwise ignore the write and still answer 200. It does the same when you send `adPlaceholder`,
-`fade` or `fadeDuration` for an audio playlist. For `adPlaceholder` the other errors are `INVALID_FILE_TYPE` and
+`fade` or `fadeDuration` for an audio playlist, or `crossfade` or `crossfadeDuration` for a
+video playlist. For `adPlaceholder` the other errors are `INVALID_FILE_TYPE` and
 `FILE_NOT_USABLE`.
 
 ---
