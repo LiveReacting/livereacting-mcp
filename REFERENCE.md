@@ -862,10 +862,9 @@ A video playlist's `settings` also carry `volume`, `loop`, `nextScene`, `showFil
 more videos it also carries `files` (`fileId`, `fileName` and `duration` of each video, in play
 order) and `shuffle`. A single placeholder has neither. An audio playlist carries the same list without `fade`, `fadeDuration` and
 `adPlaceholder`, adds `showCoverImage`, `coverImageSize`, `crossfade` and `crossfadeDuration`, and its items have no
-`adPoints`. The `graphics` of an audio playlist have no "Coming up" board, time notes or ad break keys (`board`,
-`boardEveryMinutes`, `showTimes`, `afterAdBreak`, `labels.board`), and until it is set its Now label follows
-`graphics.language` ("Now playing" in English). Until they are set, its `graphics.mode` is `always` and its
-`graphics.everyMinutes` is 0.
+`adPoints`. The `graphics` of an audio playlist have no time notes or ad break keys (`showTimes`, `afterAdBreak`),
+and until it is set its Now label follows `graphics.language` ("Now playing" in English). Until they are set, its
+`graphics.mode` is `always` and its `graphics.everyMinutes` is 0.
 A `video` layer's settings are `fileId`, `fileName`, `volume`, `loop`,
 `nextScene`, `fade`, `fadeDuration`, `isPlaying` and `duration`, and its title card: `showFileName`, `textStylePreset`,
 `textStyles`, `namePosition`, `title` and `graphics` (the keys of its one card: `mode`, `atStart`, `startDelaySeconds`,
@@ -970,7 +969,7 @@ without `title` and `artist` (the Studio does the same on a rename).
 
 Title cards show when `showFileName` is `true` and `textStylePreset` is a `tv_*` style:
 "You're watching" ("Now playing" on an audio playlist), "Up next" and "Followed by", and on a
-video playlist the "Coming up" board. On a video layer without a `tv_*` style, `showFileName: true`
+video or audio playlist the "Coming up" board. On a video layer without a `tv_*` style, `showFileName: true`
 without `textStylePreset` also sets `tv_tab_plate` (Red Tab), as the Studio does.
 
 The tool calls the same update as `PUT /projects/{id}/layers/{layerId}` of the REST API and
@@ -981,7 +980,7 @@ own part:
 |---|---|---|---|
 | `videoPlaylist` | Every style | Every key | |
 | `video` | The `tv_*` styles | `mode`, `atStart`, `startDelaySeconds`, `everyMinutes`, `holdSeconds`, `splitTitle`, `size`, `language`, `logoBackground`, `labels.now`, `logoFileId`, `logoDestinationId` | `title` |
-| `audioPlaylist` | The simple styles, `tv_quiet`, `tv_tab_plate` and `tv_headline` | Every key except `board`, `boardEveryMinutes`, `showTimes`, `afterAdBreak` and `labels.board` | `showCoverImage` |
+| `audioPlaylist` | The simple styles, `tv_quiet`, `tv_tab_plate` and `tv_headline` | Every key except `showTimes` and `afterAdBreak` | `showCoverImage` |
 
 A value of the wrong type or out of range, or a font that is not in the Studio font menu, is
 refused before the update runs, with the message of the rule. A style or a `graphics` key that
@@ -989,7 +988,8 @@ the layer type does not have is refused by the update with `VALIDATION_ERROR`, a
 names the field. The tool itself refuses `title` on a
 playlist and `showCoverImage` on a layer that is not an audio playlist, before it writes
 anything, because the REST update would ignore them and still answer 200. It also refuses a call
-with no field to change (only `projectId` and `layerId`).
+with no field to change: only `projectId` and `layerId`, or only empty objects such as
+`graphics: {}`, `textStyles: {}` or `graphics: { labels: {} }`, or a `graphics` with only `logo`.
 
 **A new `tv_*` style resets the look.** It sets the colours, font and edge distance of that
 style. Send `textStyles` in the same call to keep other ones.
@@ -997,9 +997,12 @@ style. Send `textStyles` in the same call to keep other ones.
 **Audio playlists.** A new audio playlist from `livereacting_add_layer` has a simple title box,
 switched off. To turn on its title cards as the Studio does, send `showFileName: true`,
 `textStylePreset: "tv_tab_plate"`, `showCoverImage: true` and `namePosition: "bottom left"`.
-The cards are drawn in the layer box, which must cover the whole frame; a layer from
-`livereacting_add_layer` does. The cards show the ID3 `title` and `artist` of each song when the
-items carry them (see `livereacting_set_playlist`), else the item name. The Now label follows
+The cards are drawn in the layer box, which must cover the whole frame. A layer from
+`livereacting_add_layer` does, and a call that turns on the cards of an audio playlist moves a
+smaller layer (for example an older layer with a simple title box) to the whole frame, as the
+Studio does. Turning the cards off does not move the layer. The cards show the ID3 `title` and
+`artist` of each song when the items carry them (see `livereacting_set_playlist`), else the item
+name. The Now label follows
 `graphics.language` ("Now playing" in English, "Vous écoutez" in French) until you set
 `graphics.labels.now`. Until you set them, "Now playing" stays on screen (`graphics.mode`
 `always`) and has no repeat (`graphics.everyMinutes` 0).
@@ -1015,7 +1018,7 @@ values again changes nothing more. **Scope** `projects:write`.
 | `textStylePreset` | string | no | The style. The `tv_*` styles show title cards: `tv_tab_plate` (Red Tab, the Studio default), `tv_headline`, `tv_marker`, `tv_tower`, `tv_strap`, `tv_stacked`, `tv_slant`, `tv_rail`, `tv_flip`, `tv_comedy_slab`, `tv_quiet` (Lofi & music), `tv_viewfinder`, `tv_brand_blue` and `tv_brand_mark`. The other presets are simple title boxes, for playlists only. `tv_ticket`, `tv_bug`, `tv_church` and `tv_brand_white` are retired names of `tv_tab_plate` and `tv_brand_blue` |
 | `textStyles` | object | no | The look, as the REST `textStyles`; only the sent fields change. On title cards: `color`, `backgroundColor`, `accentColor` (the Now label), `accentColor2` (the Next label), `fontFamily` (a font of the Studio font menu) and `margin` (the edge distance, 0 to 100). Colours are `{ r, g, b, a }` or `"#RRGGBB"`. `tv_headline` uses `color` for the title and `accentColor` for the labels; `tv_marker` uses `accentColor` for the highlight, `backgroundColor` for the blocks and `color` for the text; `tv_brand_mark` keeps its brand colours |
 | `namePosition` | string | no | `bottom left`, `top left`, `bottom right`, `top right`, `center top` or `center bottom` |
-| `graphics` | object | no | The title cards, as the REST `graphics`; only the sent keys change, and `labels` merge key by key. `mode` (`scheduled` or `always`), `atStart`, `startDelaySeconds` (0 to 30), `everyMinutes` (0 to 120, 0 is off), `beforeEnd`, `beforeEndSeconds` (3 to 300), `nextUntilEnd`, `holdSeconds` (3 to 60), `showFollowedBy`, `afterAdBreak`, `board`, `boardEveryMinutes` (2 to 120), `showTimes`, `splitTitle`, `size` (`small`, `medium` or `large`), `language`, `labels` (`now`, `next`, `after`, `board`: 24 characters each; `""` restores the default, and a label equal to the default text of the layer's language, before or after the call, is saved as not set, so it follows `language`), `logoFileId` (an image from `livereacting_list_media`, or `null` to remove the logo), `logoDestinationId` (the picture of a destination from `livereacting_list_destinations`) and `logoBackground` (`auto` or `{ r, g, b, a }`) |
+| `graphics` | object | no | The title cards, as the REST `graphics`; only the sent keys change, and `labels` merge key by key. `mode` (`scheduled` or `always`), `atStart`, `startDelaySeconds` (0 to 30), `everyMinutes` (0 to 120, 0 is off), `beforeEnd`, `beforeEndSeconds` (3 to 300), `nextUntilEnd`, `holdSeconds` (3 to 60), `showFollowedBy`, `afterAdBreak`, `board`, `boardEveryMinutes` (2 to 120), `showTimes`, `splitTitle`, `size` (`small`, `medium` or `large`), `language`, `labels` (`now`, `next`, `after`, `board`: 24 characters each; `""` restores the default, and a label equal to the default text of the layer's language, before or after the call, is saved as not set, so it follows `language`), `logoFileId` (an image from `livereacting_list_media`, or `null` to remove the logo), `logoDestinationId` (the picture of a destination from `livereacting_list_destinations`), `logo` (the logo that `livereacting_get_layer` returns: you can send it back, and it changes nothing) and `logoBackground` (`auto` or `{ r, g, b, a }`) |
 | `title` | string, up to 100 chars | `video` only | The title on the card. `""` means the file name without its extension |
 | `showCoverImage` | boolean | `audioPlaylist` only | "Song covers": the cover of each song shows in the logo box of its card, and a song without a cover shows the logo. On a simple title box, the cover next to the title |
 
@@ -1029,7 +1032,8 @@ values again changes nothing more. **Scope** `projects:write`.
 **Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`, `UNSUPPORTED_LAYER_TYPE` for a layer that is not
 a video playlist, an audio playlist or a video layer, `VALIDATION_ERROR` for a field the layer
 type does not have, and for the logo `FILE_NOT_FOUND`, `INVALID_FILE_TYPE` (not an image),
-`DESTINATION_NOT_FOUND`, `NO_CHANNEL_PICTURE` and `PICTURE_UNAVAILABLE`.
+`DESTINATION_NOT_FOUND`, `NO_CHANNEL_PICTURE`, `PICTURE_UNAVAILABLE` and `RATE_LIMITED` (at most
+10 picture copies a minute per account, together with the Studio).
 
 ---
 
