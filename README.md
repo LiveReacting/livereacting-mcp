@@ -169,7 +169,7 @@ Add a **Remote Extension** (Streamable HTTP) in Goose's settings, URL
 | Kiro | `${VAR}` in the power's `mcp.json` headers |
 | Zed | `headers` in `settings.json` |
 | Goose | remote extension header |
-| ChatGPT | open [LiveReacting in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6abbfaf2da708191bcbf683951ca32ff), click Install plugin and sign in with your LiveReacting account. See [livereacting.com/chatgpt](https://www.livereacting.com/chatgpt) |
+| ChatGPT | open the [LiveReacting plugin page](https://chatgpt.com/plugins/plugin_asdk_app_6abbfaf2da708191bcbf683951ca32ff) in ChatGPT, click **Install plugin** and sign in with your LiveReacting account. Then type `@LiveReacting` in a chat. See [livereacting.com/chatgpt](https://www.livereacting.com/chatgpt) |
 
 **Protocol revisions:** `2024-10-07` through `2025-11-25`. If your client reports a version
 error, that is the first thing to check. `2026-07-28` is not supported yet — no published
@@ -179,7 +179,7 @@ TypeScript SDK speaks it.
 
 ## Tools
 
-30 tools in five toolsets. Every name is prefixed `livereacting_`, so one search in a
+31 tools in five toolsets. Every name is prefixed `livereacting_`, so one search in a
 client that defers tool loading finds the whole server.
 
 ### account
@@ -204,6 +204,7 @@ client that defers tool loading finds the whole server.
 | `add_layer` | Add one video playlist, audio playlist or single video layer to an existing scene |
 | `get_layer` | One layer, with its playlist truncated for context |
 | `set_playlist` | Replace a playlist's contents |
+| `set_titles` | The on-screen titles of a playlist or video layer: style, colours, font, position, and the TV title cards |
 
 ### streams
 

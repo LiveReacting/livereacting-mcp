@@ -39,7 +39,7 @@ https://mcp.livereacting.com/mcp
 | Response body | `application/json`. The server does not open an SSE stream |
 | Protocol revisions | `2024-10-07`, `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` |
 | Server name | `livereacting` |
-| Server version | `1.2.0` |
+| Server version | `1.3.0` |
 | MCP SDK | `@modelcontextprotocol/sdk` 1.30.0 |
 | Capabilities | Tools only. No resources, no prompts, no sampling, no elicitation |
 
@@ -244,7 +244,7 @@ Accepts `1`, `true`, `yes` or `on` for true, and `0`, `false`, `no` or `off` for
 Omit it for false.
 
 When true, the server registers only tools whose `readOnlyHint` annotation is `true`. That
-leaves 12 of the 30 tools. Use it for a monitoring agent that must not touch a live
+leaves 12 of the 31 tools. Use it for a monitoring agent that must not touch a live
 broadcast.
 
 ### Unknown values fail closed
@@ -264,13 +264,13 @@ the same way.
 
 ## 4. Tools
 
-The server registers 30 tools in five toolsets. Every name carries the prefix
+The server registers 31 tools in five toolsets. Every name carries the prefix
 `livereacting_`, so one search in a client that defers tool loading finds the whole server.
 
 | Toolset | Tools |
 |---|---|
 | `account` | 2 |
-| `editor` | 11 |
+| `editor` | 12 |
 | `streams` | 7 |
 | `media` | 9 |
 | `analytics` | 1 |
@@ -694,6 +694,9 @@ two scenes. **Scope** `projects:write`.
 | `files[].adPoints` | array | no | Ad breaks inside this video. They must not overlap, and each one must fit inside the file's duration |
 | `files[].adPoints[].timestamp` | number, 0 or more | yes | Seconds from the start of this video. It cannot be past the end of the file |
 | `files[].adPoints[].duration` | number, 5 to 120 | yes | Ad break length in seconds |
+| `files[].unannounced` | boolean | no | Video playlists only; `true` is refused for an audio playlist. `true` for an ident, a promo or an ad clip of a video playlist with TV graphics: no "You're watching" card shows while it plays, and "Up next" and the "Coming up" board name the video after it. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
+| `files[].title` | string or null | no | Audio playlists only (`livereacting_add_layer`, `livereacting_set_playlist`); a video playlist ignores it. The song's ID3 title, up to 200 characters: the title cards show it in place of `name`. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
+| `files[].artist` | string or null | no | Audio playlists only. The song's ID3 artist, up to 200 characters, shown as a small line over `title`. Returned and kept like `title` |
 | `layerName` | string, up to 19 chars | no | Name for the playlist layer. Defaults to `Video playlist layer` |
 | `loop` | boolean | no | Repeat the playlist forever. Defaults to `true`. Pass `false` for a clip that must play once. Ignored when this scene auto-switches into another one |
 | `volume` | number 0 to 10 | no | Playback volume. Defaults to 10 |
@@ -846,19 +849,28 @@ evidence of what is on air right now.
 | `items[].playlistItemId` | The item's own id, which is regenerated on every playlist write |
 | `items[].fileId` | The media file |
 | `items[].name`, `items[].duration`, `items[].isPlaying`, `items[].adPoints` | Item detail |
+| `items[].unannounced` | `true` only on a video playlist item with "Hide title on screen" set (no TV graphics card for it, and none names it) |
+| `items[].title`, `items[].artist` | Only on an audio playlist item that has them: the song's ID3 title and artist, which the title cards show in place of the name. Send them again with the item to keep them |
 | `itemTotal`, `offset`, `truncated`, `nextOffset`, `notice` | Paging over `items` |
 
 A non-playlist layer returns `layer` only.
 
 A video playlist's `settings` also carry `volume`, `loop`, `nextScene`, `showFileName`,
-`showProgressBar`, `textStylePreset`, `textStyles`, `shuffle`, `fade`, `fadeDuration`, `namePosition` and
+`showProgressBar`, `textStylePreset`, `textStyles`, `graphics`, `shuffle`, `fade`, `fadeDuration`, `namePosition` and
 `adPlaceholder`. `adPlaceholder` is null when no placeholder is set. Otherwise its `enabled`,
 `fileId`, `fileName` and `duration` describe the first placeholder video. For a pool of 2 or
 more videos it also carries `files` (`fileId`, `fileName` and `duration` of each video, in play
-order) and `shuffle`. A single placeholder has neither. An audio playlist carries the same list without `fade`, `fadeDuration`, `namePosition` and
+order) and `shuffle`. A single placeholder has neither. An audio playlist carries the same list without `fade`, `fadeDuration` and
 `adPlaceholder`, adds `showCoverImage`, `coverImageSize`, `crossfade` and `crossfadeDuration`, and its items have no
-`adPoints`. A `video` layer's settings are `fileId`, `fileName`, `volume`, `loop`,
-`nextScene`, `fade`, `fadeDuration`, `isPlaying` and `duration`.
+`adPoints`. The `graphics` of an audio playlist have no time notes or ad break keys (`showTimes`, `afterAdBreak`),
+and until it is set its Now label follows `graphics.language` ("Now playing" in English). Until they are set, its
+`graphics.mode` is `always` and its `graphics.everyMinutes` is 0.
+A `video` layer's settings are `fileId`, `fileName`, `volume`, `loop`,
+`nextScene`, `fade`, `fadeDuration`, `isPlaying` and `duration`, and its title card: `showFileName`, `textStylePreset`,
+`textStyles`, `namePosition`, `title` and `graphics` (the keys of its one card: `mode`, `atStart`, `startDelaySeconds`,
+`everyMinutes`, `holdSeconds`, `splitTitle`, `size`, `language`, `logoBackground`, `logo` and `labels.now`).
+`graphics` returns every key with its default filled in, `language` included. Set the titles, TV graphics included,
+with `livereacting_set_titles`. `graphics.logoDestinationId` uses the picture of one of your connected destinations (`livereacting_list_destinations`: YouTube, Twitch, Facebook page or profile, Instagram). The server copies the picture once into your file library; later changes of the channel picture do not change the stream until you set it again. Channel pictures are shown round. RTMP, HLS and SRT destinations have no picture.
 
 **Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`.
 
@@ -939,6 +951,89 @@ otherwise ignore the write and still answer 200. It does the same when you send 
 `fade` or `fadeDuration` for an audio playlist, or `crossfade` or `crossfadeDuration` for a
 video playlist. For `adPlaceholder` the other errors are `INVALID_FILE_TYPE` and
 `FILE_NOT_USABLE`.
+
+---
+
+#### `livereacting_set_titles`
+
+Set the on-screen titles of a video playlist, an audio playlist or a single video layer: the
+settings of the "On-screen titles" panel of the LiveReacting Studio.
+
+**Use it** to turn titles on or off, to pick their style (a simple title box or TV title
+cards), and to change their colours, font, position and edge distance; for title cards also
+when they show, their labels, language, size and logo. Read the current values with
+`livereacting_get_layer` first. Only the fields you send change. The playlist and its playback
+are not touched; to rename items, use `livereacting_set_playlist`. An audio playlist item with a
+`title` shows its title, not its name: to show a new name, send the item with the new name and
+without `title` and `artist` (the Studio does the same on a rename).
+
+Title cards show when `showFileName` is `true` and `textStylePreset` is a `tv_*` style:
+"You're watching" ("Now playing" on an audio playlist), "Up next" and "Followed by", and on a
+video or audio playlist the "Coming up" board. On a video layer without a `tv_*` style, `showFileName: true`
+without `textStylePreset` also sets `tv_tab_plate` (Red Tab), as the Studio does.
+
+The tool calls the same update as `PUT /projects/{id}/layers/{layerId}` of the REST API and
+checks its arguments with the same rules, so it takes the same values. Each layer type takes its
+own part:
+
+| Layer | Styles | `graphics` keys | Other fields |
+|---|---|---|---|
+| `videoPlaylist` | Every style | Every key | |
+| `video` | The `tv_*` styles | `mode`, `atStart`, `startDelaySeconds`, `everyMinutes`, `holdSeconds`, `splitTitle`, `size`, `language`, `logoBackground`, `labels.now`, `logoFileId`, `logoDestinationId` | `title` |
+| `audioPlaylist` | The simple styles, `tv_quiet`, `tv_tab_plate` and `tv_headline` | Every key except `showTimes` and `afterAdBreak` | `showCoverImage` |
+
+A value of the wrong type or out of range, or a font that is not in the Studio font menu, is
+refused before the update runs, with the message of the rule. A style or a `graphics` key that
+the layer type does not have is refused by the update with `VALIDATION_ERROR`, and the message
+names the field. The tool itself refuses `title` on a
+playlist and `showCoverImage` on a layer that is not an audio playlist, before it writes
+anything, because the REST update would ignore them and still answer 200. It also refuses a call
+with no field to change: only `projectId` and `layerId`, or only empty objects such as
+`graphics: {}`, `textStyles: {}` or `graphics: { labels: {} }`, or a `graphics` with only `logo`.
+
+**A new `tv_*` style resets the look.** It sets the colours, font and edge distance of that
+style. Send `textStyles` in the same call to keep other ones.
+
+**Audio playlists.** A new audio playlist from `livereacting_add_layer` has a simple title box,
+switched off. To turn on its title cards as the Studio does, send `showFileName: true`,
+`textStylePreset: "tv_tab_plate"`, `showCoverImage: true` and `namePosition: "bottom left"`.
+The cards are drawn in the layer box, which must cover the whole frame. A layer from
+`livereacting_add_layer` does, and a call that turns on the cards of an audio playlist moves a
+smaller layer (for example an older layer with a simple title box) to the whole frame, as the
+Studio does. Turning the cards off does not move the layer. The cards show the ID3 `title` and
+`artist` of each song when the items carry them (see `livereacting_set_playlist`), else the item
+name. The Now label follows
+`graphics.language` ("Now playing" in English, "Vous écoutez" in French) until you set
+`graphics.labels.now`. Until you set them, "Now playing" stays on screen (`graphics.mode`
+`always`) and has no repeat (`graphics.everyMinutes` 0).
+
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`, `openWorldHint: true`. Sending the same
+values again changes nothing more. **Scope** `projects:write`.
+
+| Input | Type | Required | Meaning |
+|---|---|---|---|
+| `projectId` | id | yes | The project |
+| `layerId` | id | yes | A `videoPlaylist`, `audioPlaylist` or `video` layer, from `livereacting_get_scenes` |
+| `showFileName` | boolean | no | `true` shows the titles, `false` hides them. Title cards need `true` |
+| `textStylePreset` | string | no | The style. The `tv_*` styles show title cards: `tv_tab_plate` (Red Tab, the Studio default), `tv_headline`, `tv_marker`, `tv_tower`, `tv_strap`, `tv_stacked`, `tv_slant`, `tv_rail`, `tv_flip`, `tv_comedy_slab`, `tv_quiet` (Lofi & music), `tv_viewfinder`, `tv_brand_blue` and `tv_brand_mark`. The other presets are simple title boxes, for playlists only. `tv_ticket`, `tv_bug`, `tv_church` and `tv_brand_white` are retired names of `tv_tab_plate` and `tv_brand_blue` |
+| `textStyles` | object | no | The look, as the REST `textStyles`; only the sent fields change. On title cards: `color`, `backgroundColor`, `accentColor` (the Now label), `accentColor2` (the Next label), `fontFamily` (a font of the Studio font menu) and `margin` (the edge distance, 0 to 100). Colours are `{ r, g, b, a }` or `"#RRGGBB"`. `tv_headline` uses `color` for the title and `accentColor` for the labels; `tv_marker` uses `accentColor` for the highlight, `backgroundColor` for the blocks and `color` for the text; `tv_brand_mark` keeps its brand colours |
+| `namePosition` | string | no | `bottom left`, `top left`, `bottom right`, `top right`, `center top` or `center bottom` |
+| `graphics` | object | no | The title cards, as the REST `graphics`; only the sent keys change, and `labels` merge key by key. `mode` (`scheduled` or `always`), `atStart`, `startDelaySeconds` (0 to 30), `everyMinutes` (0 to 120, 0 is off), `beforeEnd`, `beforeEndSeconds` (3 to 300), `nextUntilEnd`, `holdSeconds` (3 to 60), `showFollowedBy`, `afterAdBreak`, `board`, `boardEveryMinutes` (2 to 120), `showTimes`, `splitTitle`, `size` (`small`, `medium` or `large`), `language`, `labels` (`now`, `next`, `after`, `board`: 24 characters each; `""` restores the default, and a label equal to the default text of the layer's language, before or after the call, is saved as not set, so it follows `language`), `logoFileId` (an image from `livereacting_list_media`, or `null` to remove the logo), `logoDestinationId` (the picture of a destination from `livereacting_list_destinations`), `logo` (the logo that `livereacting_get_layer` returns: you can send it back, and it changes nothing) and `logoBackground` (`auto` or `{ r, g, b, a }`) |
+| `title` | string, up to 100 chars | `video` only | The title on the card. `""` means the file name without its extension |
+| `showCoverImage` | boolean | `audioPlaylist` only | "Song covers": the cover of each song shows in the logo box of its card, and a song without a cover shows the logo. On a simple title box, the cover next to the title |
+
+**Response**
+
+| Field | Meaning |
+|---|---|
+| `layer` | The layer after the write, as `livereacting_get_layer` returns it, without the playlist items |
+| `synced` | Present only when the project has `autoSynch` on and there was a broadcast to sync with |
+
+**Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`, `UNSUPPORTED_LAYER_TYPE` for a layer that is not
+a video playlist, an audio playlist or a video layer, `VALIDATION_ERROR` for a field the layer
+type does not have, and for the logo `FILE_NOT_FOUND`, `INVALID_FILE_TYPE` (not an image),
+`DESTINATION_NOT_FOUND`, `NO_CHANNEL_PICTURE`, `PICTURE_UNAVAILABLE` and `RATE_LIMITED` (at most
+10 picture copies a minute per account, together with the Studio).
 
 ---
 
@@ -1822,7 +1917,7 @@ runs do not reach viewers by themselves unless the project has `autoSynch` on.
   `livereacting_get_stream_status` report `unsyncedLive: true` while that is pending.
 
 Tools that change what is on air report the outcome in a `synced` field:
-`livereacting_activate_scene`, `livereacting_set_playlist`, `livereacting_add_layer`,
+`livereacting_activate_scene`, `livereacting_set_playlist`, `livereacting_set_titles`, `livereacting_add_layer`,
 `livereacting_create_scene_with_playlist`, and `livereacting_manage_scene` for `create` and
 `delete`.
 
@@ -1830,11 +1925,12 @@ Tools that change what is on air report the outcome in a `synced` field:
 it. `synced: false` means it did not: nothing was running, `autoSynch` is off, or the sync was
 attempted and failed. The write itself succeeded in every case, so `synced: false` on a live
 project means the broadcast is running older content until you call `livereacting_sync_stream`.
-On `livereacting_set_playlist` the field is present only when the project has `autoSynch` on
-and there was a broadcast to sync with; with `autoSynch` off it is absent, not `false`.
+On `livereacting_set_playlist` and `livereacting_set_titles` the field is present only when the
+project has `autoSynch` on and there was a broadcast to sync with; with `autoSynch` off it is
+absent, not `false`.
 
-Which broadcasts count differs by tool. `livereacting_activate_scene` and
-`livereacting_set_playlist` also update a scheduled broadcast. `livereacting_manage_scene`,
+Which broadcasts count differs by tool. `livereacting_activate_scene`,
+`livereacting_set_playlist` and `livereacting_set_titles` also update a scheduled broadcast. `livereacting_manage_scene`,
 `livereacting_add_layer` and `livereacting_create_scene_with_playlist` sync only a LIVE or
 PREPARING broadcast; for a project whose only broadcast is scheduled they report
 `synced: false`, and that is fine: these writes mark the project as changed, and a scheduled
@@ -1901,9 +1997,9 @@ is 30fps or 60fps.
 The line this server draws is between building content and operating a stream.
 
 **Authoring is limited.** `videoPlaylist`, `audioPlaylist` and `video` layers can be created.
-Only the two playlist types can be changed afterwards, because `livereacting_set_playlist` is
-the only layer-write tool and it refuses a layer that has no playlist. A single `video` layer
-can be created here but not edited here. Text, image and interactive layers can only be built
+Afterwards `livereacting_set_playlist` changes the items and the playback settings of the two
+playlist types, and `livereacting_set_titles` changes the on-screen titles of all three. The
+file, loop and volume of a single `video` layer cannot be changed here. Text, image and interactive layers can only be built
 in the LiveReacting Studio, and they read back with an empty `settings` object, so only their
 type, name, position and flags are visible.
 
@@ -1969,9 +2065,9 @@ ends. The previous scene must already hold a video playlist layer.
 
 An agent that promises any of these is lying to the customer.
 
-**Authoring covers video and audio playlists and single video layers only.** A single video
-layer can be created but not changed afterwards, because the only layer-write tool needs a
-playlist. Text, image and interactive layers are listed through the API, with an empty
+**Authoring covers video and audio playlists and single video layers only.** After it is
+created, a single video layer can change only its on-screen titles (`livereacting_set_titles`),
+not its file, loop or volume. Text, image and interactive layers are listed through the API, with an empty
 `settings` object, and can only be created or edited in the
 [LiveReacting Studio](https://studio.livereacting.com).
 
@@ -2097,7 +2193,7 @@ because it tells you how serious the failure is and whether a retry can help.
 | `LIVE_NOT_FOUND` | 404 | No such broadcast | Check with `livereacting_list_broadcasts` |
 | `FORMAT_NOT_AVAILABLE` | 403 | The format needs a higher plan | Use a lower resolution or tell the customer to upgrade |
 | `LIVE_PROJECT_RESTRICTION` | 400 | One of five fields cannot change while live or scheduled | Stop the stream or cancel the schedule first |
-| `DESTINATION_NOT_FOUND` | 400 | A destination id is not on the account | Re-read `livereacting_list_destinations` |
+| `DESTINATION_NOT_FOUND` | 400 or 404 | A destination id is not on the account (404 for the logo of `livereacting_set_titles`) | Re-read `livereacting_list_destinations` |
 | `DESTINATION_TOKEN_INVALID` | 400 | A destination's login has expired | The customer reconnects it in the Studio |
 | `NO_DESTINATIONS` | 400 | The project has no destinations | Set `destinationIds` with `livereacting_update_project` |
 | `PROJECT_ALREADY_LIVE` | 400 | The project is already live or scheduled | Surfaced as a normal result by `livereacting_start_stream`, not as an error |
@@ -2115,7 +2211,10 @@ because it tells you how serious the failure is and whether a retry can help.
 | `PROJECT_FILE_LIMIT_REACHED` | 400 | 7000 playlist files per project | Shorten a playlist |
 | `FILE_NOT_USABLE` | 400 | One file cannot be used yet | Read the listed issues. Usually encode it |
 | `FILES_NOT_USABLE` | 400 | Several files cannot be used yet | The same, per file |
-| `INVALID_FILE_TYPE` | 400 | The file is not a video | Use a video file |
+| `INVALID_FILE_TYPE` | 400 | The file is not a video (for a logo: not an image) | Use a video file, or an image for a logo |
+| `UNSUPPORTED_LAYER_TYPE` | 400 | The layer is not a video playlist, an audio playlist or a video layer | Find one with `livereacting_get_scenes` |
+| `NO_CHANNEL_PICTURE` | 400 | The destination has no picture to use as the logo | Use `logoFileId` with an image instead |
+| `PICTURE_UNAVAILABLE` | 502 | The destination picture could not be loaded | Try again later, or use `logoFileId` |
 | `FILE_REQUIRED` | 400 | A `video` layer needs `settings.fileId` | Add it |
 | `LOOP_NEXT_SCENE_CONFLICT` | 400 | `loop` cannot be on while the layer auto-switches | Send `autoSwitchToSceneId: null` with `loop: true`, or leave `loop` out |
 | `INVALID_NEXT_SCENE` | 400 | `autoSwitchToSceneId` names a scene the project does not have | Take the id from `livereacting_get_scenes` |
@@ -2173,7 +2272,7 @@ same number.
 | Item | Value |
 |---|---|
 | Server name | `livereacting` |
-| Server version | `1.2.0` |
+| Server version | `1.3.0` |
 | Registry name | `com.livereacting/livereacting` |
 | Manifest | `server.json`, validated against the `2025-12-11` registry schema |
 
