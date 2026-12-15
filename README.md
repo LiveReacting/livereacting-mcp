@@ -18,14 +18,16 @@ Full reference, with every tool, input, response field, limit and error code:
 
 ## Get a key
 
-API access is included with **every paid plan**. Create a key in the
+API access is included with **every plan, the Free plan too**. Create a key in the
 [Developer section](https://studio.livereacting.com/developer) of the LiveReacting Studio.
 Keys start with `lr_`.
 
-With an API key, an account on the Free plan gets `403 API_ACCESS_REQUIRES_PAID_PLAN` on every
-call. With OAuth (ChatGPT, Claude), the account can connect, and each tool call returns an error
-that explains the plan limit. The tools start working as soon as the plan includes API access,
-without connecting again.
+On the Free plan a stream follows the Free plan limits: one channel on YouTube, Facebook or
+Twitch, 720p, the stream starts now (no scheduling), 24 streaming hours in the first 7 days, then
+3 streams of 30 minutes a month; files come from an upload, not an import from a link. A call
+outside these limits returns an error that names the limit.
+An account whose subscription is paused gets `403 API_ACCESS_REQUIRES_PAID_PLAN` until the
+subscription runs again.
 
 ---
 
@@ -203,9 +205,9 @@ client that defers tool loading finds the whole server.
 | `create_scene_with_playlist` | A scene plus its video playlist in one call |
 | `add_layer` | Add one video playlist, audio playlist or single video layer to an existing scene |
 | `get_layer` | One layer, with its playlist truncated for context |
-| `edit_playlist` | Add, remove or move videos in a playlist; the video on air keeps playing |
 | `set_playlist` | Replace a playlist's contents |
-| `set_titles` | The on-screen titles of a playlist or video layer: style, colours, font, position, and the TV title cards |
+| `edit_playlist` | Add, remove or move videos in a playlist; the video on air keeps playing |
+| `set_titles` | The on-screen titles of a playlist or video layer: style, colours, font, position, and the title cards |
 
 ### streams
 

@@ -1,7 +1,7 @@
 {
   "name": "livereacting",
   "displayName": "LiveReacting",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Run a 24/7 live stream of pre-recorded videos, or live stream a recorded video at a set time. Build, multistream, schedule and check your LiveReacting streams from a conversation.",
   "author": {
     "name": "LiveReacting",

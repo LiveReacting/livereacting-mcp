@@ -12,7 +12,7 @@
   "settings": [
     {
       "name": "LiveReacting API key",
-      "description": "Starts with lr_. Create one at https://studio.livereacting.com/developer (paid plans).",
+      "description": "Starts with lr_. Create one at https://studio.livereacting.com/developer (every plan includes API access).",
       "envVar": "LIVEREACTING_API_KEY",
       "sensitive": true
     }

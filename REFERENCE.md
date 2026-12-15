@@ -86,17 +86,23 @@ account and clicks Allow. Discovery starts from the `401` on an unauthenticated 
 
 ### Who can use it
 
-API access is included with every paid plan. With an API key, an account on the Free plan gets
-`403 API_ACCESS_REQUIRES_PAID_PLAN` on every call. With OAuth, any account can connect: the
-consent page notes when the plan does not include API access, the tools list as usual, and every
-tool call returns a tool error (`isError: true`) with the `API_ACCESS_REQUIRES_PAID_PLAN` message.
-The plan is checked on every call, so the tools start working as soon as the plan includes API
-access, with no new sign-in, and stop again if it no longer does. The message explains the limit. Tool results never ask the customer to upgrade: ChatGPT's plugin
-rules forbid it, so the server drops upgrade sentences from the messages it relays.
+API access is included with every plan, the Free plan too. On the Free plan a stream follows the
+same limits as in the LiveReacting Studio: one channel on YouTube, Facebook or Twitch, 720p at
+30 FPS, and the stream starts now (no scheduling, no custom RTMP, HLS or SRT, no second
+destination). A Free account gets 24 streaming hours in its first 7 days, then 3 streams of
+30 minutes a month, and the video shows LiveReacting branding. Files come from
+`livereacting_upload_file`: importing from Google Drive, Dropbox, YouTube or a link needs an
+active subscription. A tool call outside these limits returns a tool error whose message names the
+limit. Tool results never ask the customer to
+upgrade: ChatGPT's plugin rules forbid it, so the server drops upgrade sentences from the messages
+it relays.
 
-Two cases break that rule, one in each direction. An account we have given an access override
-keeps API access on the Free plan. An account whose active subscription is paused loses API
-access until the subscription runs again, whatever its plan says.
+An account whose active subscription is paused loses API access until the subscription runs
+again. With an API key it gets `403 API_ACCESS_REQUIRES_PAID_PLAN` on every call. With OAuth it
+can connect: the consent page notes that the plan does not include API access, the tools list as
+usual, and every tool call returns a tool error (`isError: true`) with the
+`API_ACCESS_REQUIRES_PAID_PLAN` message. The plan is checked on every call, so the tools work
+again as soon as the subscription runs, with no new sign-in.
 
 Some limits follow the plan tier rather than the plan type. 1080p formats need a 1080p plan
 or better. 4K formats need a 4K plan. See [section 7](#7-limits-stated-honestly).
@@ -695,7 +701,7 @@ two scenes. **Scope** `projects:write`.
 | `files[].adPoints` | array | no | Ad breaks inside this video. They must not overlap, and each one must fit inside the file's duration |
 | `files[].adPoints[].timestamp` | number, 0 or more | yes | Seconds from the start of this video. It cannot be past the end of the file |
 | `files[].adPoints[].duration` | number, 5 to 120 | yes | Ad break length in seconds |
-| `files[].unannounced` | boolean | no | Video playlists only; `true` is refused for an audio playlist. `true` for an ident, a promo or an ad clip of a video playlist with TV graphics: no "You're watching" card shows while it plays, and "Up next" and the "Coming up" board name the video after it. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
+| `files[].unannounced` | boolean | no | Video playlists only; `true` is refused for an audio playlist. `true` for an ident, a promo or an ad clip of a video playlist with title cards: no "You're watching" card shows while it plays, and "Up next" and the "Coming up" board name the video after it. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
 | `files[].title` | string or null | no | Audio playlists only (`livereacting_add_layer`; later `livereacting_edit_playlist` to add, remove or move songs, or `livereacting_set_playlist` to replace the whole list); a video playlist ignores it. The song's ID3 title, up to 200 characters: the title cards show it in place of `name`. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
 | `files[].artist` | string or null | no | Audio playlists only. The song's ID3 artist, up to 200 characters, shown as a small line over `title`. Returned and kept like `title` |
 | `layerName` | string, up to 19 chars | no | Name for the playlist layer. Defaults to `Video playlist layer` |
@@ -852,7 +858,7 @@ evidence of what is on air right now.
 | `items[].playlistItemId` | The item's own id. `livereacting_set_playlist` gives every item a new id, unless it is called with `keepPlayback: true`. `livereacting_edit_playlist` keeps the id of every item it does not remove |
 | `items[].fileId` | The media file |
 | `items[].name`, `items[].duration`, `items[].isPlaying`, `items[].adPoints` | Item detail |
-| `items[].unannounced` | `true` only on a video playlist item with "Hide title on screen" set (no TV graphics card for it, and none names it) |
+| `items[].unannounced` | `true` only on a video playlist item with "Hide title on screen" set (no title card for it, and none names it) |
 | `items[].title`, `items[].artist` | Only on an audio playlist item that has them: the song's ID3 title and artist, which the title cards show in place of the name. Send them again with the item to keep them |
 | `itemTotal`, `offset`, `truncated`, `nextOffset`, `notice` | Paging over `items` |
 
@@ -872,7 +878,7 @@ A `video` layer's settings are `fileId`, `fileName`, `volume`, `loop`,
 `nextScene`, `fade`, `fadeDuration`, `isPlaying` and `duration`, and its title card: `showFileName`, `textStylePreset`,
 `textStyles`, `namePosition`, `title` and `graphics` (the keys of its one card: `mode`, `atStart`, `startDelaySeconds`,
 `everyMinutes`, `holdSeconds`, `splitTitle`, `size`, `language`, `logoBackground`, `logo` and `labels.now`).
-`graphics` returns every key with its default filled in, `language` included. Set the titles, TV graphics included,
+`graphics` returns every key with its default filled in, `language` included. Set the titles, title cards included,
 with `livereacting_set_titles`. `graphics.logoDestinationId` uses the picture of one of your connected destinations (`livereacting_list_destinations`: YouTube, Twitch, Facebook page or profile, Instagram). The server copies the picture once into your file library; later changes of the channel picture do not change the stream until you set it again. Channel pictures are shown round. RTMP, HLS and SRT destinations have no picture.
 
 **Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`.
@@ -991,19 +997,12 @@ video playlist. For `adPlaceholder` the other errors are `INVALID_FILE_TYPE` and
 Add, remove or move videos in a video or audio playlist layer, also while the stream is
 running.
 
-**The video on air keeps playing.** Viewers see no restart. The tool writes with
-`keepPlayback: true` (see `livereacting_set_playlist`):
+**The video on air keeps playing.** Viewers see no restart. If you remove the video on air,
+the next video in the old order starts from its beginning. A paused playlist stays paused.
 
-- If you remove the video on air, the next video in the old order starts from its beginning.
-- A paused playlist, or a playlist that played to its end, stays as it is: nothing starts.
-  Start it in LiveReacting Studio. A video playlist stays on the same video, or on the next one
-  if that video was removed. An audio playlist stays stopped.
-- If nothing was playing and the playlist was not started (a playlist that is not on air), the
-  playback state is reset as in a write without `keepPlayback`. The items keep their ids, and
-  the playlist starts from the first item at the next stream.
-- With `autoSynch` off the change waits for the next sync (`livereacting_sync_stream`). After
-  the sync the video on air continues if it is still in the list. If it was removed, the
-  playlist starts from the first item.
+The tool writes with `keepPlayback: true`. The special cases (a playlist that is not on air,
+`autoSynch` off) are the same as for `livereacting_set_playlist` with `keepPlayback: true`: see
+that section.
 
 Send only the change, not the list. The tool reads the complete playlist itself and sends
 every item you do not name back unchanged: it keeps its `playlistItemId`, name, ad breaks,
@@ -1100,7 +1099,7 @@ The video on air plays to its end, then the new video plays.
 Set the on-screen titles of a video playlist, an audio playlist or a single video layer: the
 settings of the "On-screen titles" panel of the LiveReacting Studio.
 
-**Use it** to turn titles on or off, to pick their style (a simple title box or TV title
+**Use it** to turn titles on or off, to pick their style (a simple title box or title
 cards), and to change their colours, font, position and edge distance; for title cards also
 when they show, their labels, language, size and logo. Read the current values with
 `livereacting_get_layer` first. Only the fields you send change. The playlist and its playback
@@ -2128,8 +2127,10 @@ in `errors` cannot go into a playlist. Warnings do not block anything.
 | `resolution_too_high` | Above the plan's ceiling | `livereacting_encode_media` |
 | `fps_exceeds_limit` | Above the account's frame-rate ceiling | `livereacting_encode_media` |
 
-The one warning you will see is `high_bitrate`: the file is close to the plan's bitrate
-ceiling. It does not block a playlist. `high_resolution` exists in the code but cannot happen
+The warnings you will see are `high_bitrate`: the file is close to the plan's bitrate
+ceiling, and `low_quality_import`: a YouTube import was saved below 480p (for example 640x360)
+although the import tried several times. If the YouTube video is in HD, import it again in 30
+minutes or more. Neither blocks a playlist. `high_resolution` exists in the code but cannot happen
 today, because the recommended width and the maximum width are the same number for every plan
 tier, so a file above it is an error rather than a warning.
 
@@ -2333,7 +2334,7 @@ because it tells you how serious the failure is and whether a retry can help.
 | Code | HTTP | What it means | What to do |
 |---|---|---|---|
 | `INVALID_API_KEY` | 401 | Missing or invalid key | Check the `Authorization` header |
-| `API_ACCESS_REQUIRES_PAID_PLAN` | 403 | The account has no API access: a Free plan without an override, or a paused subscription | Use an account whose plan includes API access, or resume the subscription. Over OAuth this arrives as a tool error, not a `403` |
+| `API_ACCESS_REQUIRES_PAID_PLAN` | 403 | The account has no API access, for example because its subscription is paused | Resume the subscription. Over OAuth this arrives as a tool error, not a `403` |
 | `VALIDATION_ERROR` | 400 | An argument is wrong, missing or out of range | Read the message. It names the field |
 | `PROJECT_NOT_FOUND` | 404 | No such project on this account | Check the id with `livereacting_list_projects` |
 | `SCENE_NOT_FOUND` | 404 | No such scene in this project | Check with `livereacting_get_scenes` |

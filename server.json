@@ -16,7 +16,7 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer followed by your LiveReacting API key. Create the key at https://studio.livereacting.com/developer (paid plans include API access).",
+          "description": "Bearer followed by your LiveReacting API key. Create the key at https://studio.livereacting.com/developer (every plan includes API access).",
           "placeholder": "Bearer lr_...",
           "isRequired": true,
           "isSecret": true
