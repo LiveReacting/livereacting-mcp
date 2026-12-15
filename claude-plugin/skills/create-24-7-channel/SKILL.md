@@ -80,12 +80,17 @@ starting it. Ask before going on air unless the user already authorized that act
    one project or playlist matches, ask which one the user wants to change.
 2. For added videos, follow section 2 to import and check them. Then return here; do
    not run the new-channel build or start steps.
-3. Read the whole playlist with `livereacting_get_layer`, using the existing `projectId`
-   and `layerId`. Follow `nextOffset` until it is null.
-4. Tell the user before writing: replacing the playlist restarts playback from the
-   first video. Preserve the existing order and settings except for the requested edit.
-5. Apply the change to the complete list and send it to `livereacting_set_playlist` with
-   the existing `projectId` and `layerId`. Sending only the new video deletes the others.
-   After a timeout, read the playlist instead of repeating the write.
-6. Report whether the response says the edit reached the running stream. If it did not,
-   explain that the saved playlist changed; do not claim that viewers see the edit.
+3. To add, remove or move videos, call `livereacting_edit_playlist` with the existing
+   `projectId` and `layerId`. Send only the change: `add` (with `addAfter` for the place),
+   `remove` or `move` (with `moveAfter`). The ids of the existing videos come from
+   `livereacting_get_layer` (`items[].playlistItemId`; `currentItem` is on the first page).
+   The video on air keeps playing. If the user removes the video on air, tell them first:
+   the next video then starts from its beginning.
+4. To replace the whole playlist, use `livereacting_set_playlist`. Read the whole playlist
+   first with `livereacting_get_layer`, following `nextOffset` until it is null. Tell the
+   user before writing: replacing the playlist restarts playback from the first video.
+   Sending only the new video deletes the others.
+5. After a timeout, read the playlist instead of repeating the write.
+6. Report what the response says: `playbackKept` (the video on air continued) and whether
+   the edit reached the running stream. If it did not reach the stream, explain that the
+   saved playlist changed; do not claim that viewers see the edit.

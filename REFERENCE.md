@@ -39,7 +39,7 @@ https://mcp.livereacting.com/mcp
 | Response body | `application/json`. The server does not open an SSE stream |
 | Protocol revisions | `2024-10-07`, `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` |
 | Server name | `livereacting` |
-| Server version | `1.3.0` |
+| Server version | `1.4.0` |
 | MCP SDK | `@modelcontextprotocol/sdk` 1.30.0 |
 | Capabilities | Tools only. No resources, no prompts, no sampling, no elicitation |
 
@@ -244,7 +244,7 @@ Accepts `1`, `true`, `yes` or `on` for true, and `0`, `false`, `no` or `off` for
 Omit it for false.
 
 When true, the server registers only tools whose `readOnlyHint` annotation is `true`. That
-leaves 12 of the 31 tools. Use it for a monitoring agent that must not touch a live
+leaves 12 of the 32 tools. Use it for a monitoring agent that must not touch a live
 broadcast.
 
 ### Unknown values fail closed
@@ -264,13 +264,13 @@ the same way.
 
 ## 4. Tools
 
-The server registers 31 tools in five toolsets. Every name carries the prefix
+The server registers 32 tools in five toolsets. Every name carries the prefix
 `livereacting_`, so one search in a client that defers tool loading finds the whole server.
 
 | Toolset | Tools |
 |---|---|
 | `account` | 2 |
-| `editor` | 12 |
+| `editor` | 13 |
 | `streams` | 7 |
 | `media` | 9 |
 | `analytics` | 1 |
@@ -505,8 +505,8 @@ login, because the destinations are validated as they are attached.
 
 Change the settings of an existing project. Only the fields you send are changed.
 
-**Use it** for project settings. To change a playlist use `livereacting_set_playlist`
-instead.
+**Use it** for project settings. To change a playlist use `livereacting_edit_playlist` (add,
+remove or move videos) or `livereacting_set_playlist` (replace the whole list) instead.
 
 Five fields are refused while the project is `LIVE`, `PREPARING` or `SCHEDULED`, not only
 while it is on air: `format`, `duration`, `audioQuality`, `destinationIds` and
@@ -660,7 +660,8 @@ way to put content into a project, because a new project is created empty.
 
 **Use it** for a new scene and its playlist together. To add a playlist to a scene that
 already exists, use `livereacting_add_layer`. To change an existing playlist, use
-`livereacting_set_playlist`.
+`livereacting_edit_playlist` (add, remove or move videos) or `livereacting_set_playlist`
+(replace the whole list).
 
 It behaves differently depending on what the project already holds, and you do not have to
 choose.
@@ -695,7 +696,7 @@ two scenes. **Scope** `projects:write`.
 | `files[].adPoints[].timestamp` | number, 0 or more | yes | Seconds from the start of this video. It cannot be past the end of the file |
 | `files[].adPoints[].duration` | number, 5 to 120 | yes | Ad break length in seconds |
 | `files[].unannounced` | boolean | no | Video playlists only; `true` is refused for an audio playlist. `true` for an ident, a promo or an ad clip of a video playlist with TV graphics: no "You're watching" card shows while it plays, and "Up next" and the "Coming up" board name the video after it. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
-| `files[].title` | string or null | no | Audio playlists only (`livereacting_add_layer`, `livereacting_set_playlist`); a video playlist ignores it. The song's ID3 title, up to 200 characters: the title cards show it in place of `name`. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
+| `files[].title` | string or null | no | Audio playlists only (`livereacting_add_layer`; later `livereacting_edit_playlist` to add, remove or move songs, or `livereacting_set_playlist` to replace the whole list); a video playlist ignores it. The song's ID3 title, up to 200 characters: the title cards show it in place of `name`. `livereacting_get_layer` returns it only on items that have it; send it again with the item to keep it |
 | `files[].artist` | string or null | no | Audio playlists only. The song's ID3 artist, up to 200 characters, shown as a small line over `title`. Returned and kept like `title` |
 | `layerName` | string, up to 19 chars | no | Name for the playlist layer. Defaults to `Video playlist layer` |
 | `loop` | boolean | no | Repeat the playlist forever. Defaults to `true`. Pass `false` for a clip that must play once. Ignored when this scene auto-switches into another one |
@@ -761,7 +762,8 @@ stream, including settings of existing layers.
 `livereacting_manage_scene`, or a background music track alongside a video playlist. For a
 new scene and its playlist together use `livereacting_create_scene_with_playlist` instead,
 which also wires the auto-switch that chains a 24/7 channel. To change a playlist
-afterwards use `livereacting_set_playlist`.
+afterwards use `livereacting_edit_playlist` (add, remove or move videos) or
+`livereacting_set_playlist` (replace the whole list).
 
 Three layer types can be created. `videoPlaylist` and `audioPlaylist` hold a list of files.
 `video` holds a single file. Text, image and interactive layers are readable with
@@ -820,7 +822,8 @@ Read one layer in full: its type, name, position, settings, and for a playlist l
 items and which one is playing.
 
 **Use it** before `livereacting_set_playlist`, to get the complete current playlist. Read
-every page before you decide what the playlist contains.
+every page before you decide what the playlist contains. Use it before
+`livereacting_edit_playlist` to get the ids of the items to change.
 
 Every layer type can be read here, but only `videoPlaylist`, `audioPlaylist` and `video`
 layers carry settings. A text, image or interactive layer returns `settings: {}`, so its type,
@@ -846,7 +849,7 @@ evidence of what is on air right now.
 | `layer` | `id`, `type`, `name`, `hide`, `pinned`, `locked`, `position` (`{ x, y, width, height }`) and `settings`. For a playlist layer the `files` array is removed from `settings` and returned as `items` |
 | `currentItem` | The item whose `isPlaying` is true in the saved layer, or null. Not a live playback reading |
 | `items` | A page of playlist items. 50 at a time |
-| `items[].playlistItemId` | The item's own id, which is regenerated on every playlist write |
+| `items[].playlistItemId` | The item's own id. `livereacting_set_playlist` gives every item a new id, unless it is called with `keepPlayback: true`. `livereacting_edit_playlist` keeps the id of every item it does not remove |
 | `items[].fileId` | The media file |
 | `items[].name`, `items[].duration`, `items[].isPlaying`, `items[].adPoints` | Item detail |
 | `items[].unannounced` | `true` only on a video playlist item with "Hide title on screen" set (no TV graphics card for it, and none names it) |
@@ -881,12 +884,32 @@ with `livereacting_set_titles`. `graphics.logoDestinationId` uses the picture of
 Replace the entire contents of a video or audio playlist layer.
 
 **This is a replace, not an append.** The files you send become the whole playlist. Anything
-already in it that you do not send again is removed, and playback restarts from the first
-item. There is no way to append with this tool.
+already in it that you do not send again is removed, and by default playback restarts from the
+first item. There is no way to append with this tool.
 
-To add, remove or reorder a video: call `livereacting_get_layer`, page through every item
+To add, remove or move videos, use `livereacting_edit_playlist`: it sends only the change,
+and on a running stream the video on air keeps playing.
+
+To rewrite the whole list with this tool: call `livereacting_get_layer`, page through every item
 until `nextOffset` is null, apply your change to that complete list, and send the complete
 list back. Sending only the new video deletes everything else.
+
+**With `keepPlayback: true`**, each item sent with its `playlistItemId` keeps its id and its
+playing state, so the video on air continues. Items without one are new.
+
+- If you remove the video on air, the next video in the old order starts from its beginning.
+- A paused playlist, or a playlist that played to its end, stays as it is: nothing starts.
+  Start it in LiveReacting Studio. A video playlist stays on the same video, or on the next one
+  if that video was removed. An audio playlist stays stopped.
+- If nothing was playing and the playlist was not started (a playlist that is not on air), the
+  playback state is reset as in a write without `keepPlayback`. The items keep their ids, and
+  the playlist starts from the first item at the next stream.
+- With `autoSynch` off the change waits for the next sync (`livereacting_sync_stream`). After
+  the sync the video on air continues if it is still in the list. If it was removed, the
+  playlist starts from the first item.
+- A kept item sent without `name` keeps its name. `adPoints`, `unannounced`, `title` and
+  `artist` are taken from the request, as in a write without `keepPlayback`: send them again
+  to keep them.
 
 The response reports `removedItemCount` and adds a `warning` whenever the playlist got
 shorter. Check it before telling the customer the change worked.
@@ -899,15 +922,18 @@ before writing, and tell them not to edit while you work. See
 [one editor at a time](#one-editor-at-a-time).
 
 **Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`. Sending the same complete
-list twice produces the same playlist contents, but it also restarts playback and
-regenerates every `playlistItemId`, so it is not a safe retry. After a timeout, read the
-layer with `livereacting_get_layer` rather than calling again. **Scope** `projects:write`.
+list twice produces the same playlist contents, but it is not a safe retry. Without
+`keepPlayback: true` it restarts playback and regenerates every `playlistItemId`. With it, an
+item sent without `playlistItemId` still gets a new id on each call. After a timeout, read the
+layer with `livereacting_get_layer`, do not call again. **Scope** `projects:write`.
 
 | Input | Type | Required | Meaning |
 |---|---|---|---|
 | `projectId` | id | yes | The project |
 | `layerId` | id | yes | A `videoPlaylist` or `audioPlaylist` layer |
 | `files` | array, up to 600 entries | yes | The complete playlist in play order. An empty array empties the playlist |
+| `files[].playlistItemId` | string | no | The id of an existing item, from `livereacting_get_layer`, sent with the same `fileId`. Used only with `keepPlayback: true`. Leave it out for a new item |
+| `keepPlayback` | boolean | no | `false` (default): the playlist starts again from the first item. `true`: the items sent with their `playlistItemId` keep their ids and playing state, and the video on air continues. If the video on air is not in the list, the next video starts from its beginning |
 | `loop` | boolean | no | Repeat forever. Refused while the layer auto-switches into another scene, unless the same call sends `autoSwitchToSceneId: null` |
 | `volume` | number 0 to 10 | no | Playback volume |
 | `autoSwitchToSceneId` | id or null | no | What happens when the playlist ends. A scene id makes it switch to that scene and turns `loop` off. `null` removes the switch; send `loop: true` with it to make the playlist repeat instead. Leave it out to keep the current setting |
@@ -917,7 +943,8 @@ layer with `livereacting_get_layer` rather than calling again. **Scope** `projec
 | `crossfade` | boolean | no | `audioPlaylist` only. `true` makes the next song start while the last seconds of the current one still play. The two songs overlap, so one loop of the playlist gets shorter by the crossfade at each change. Leave it out to keep the current setting |
 | `crossfadeDuration` | number | no | `audioPlaylist` only. Length of the crossfade in seconds: `1`, `2`, `3`, `5`, `8` or `10`. It has an effect only when `crossfade` is `true`. Leave it out to keep the current setting |
 
-The `files` entry shape is the same as `livereacting_create_scene_with_playlist`.
+The `files` entry shape is the same as `livereacting_create_scene_with_playlist`, plus
+`playlistItemId`.
 
 **Loop and auto-switch.** A playlist cannot both repeat and switch to another scene when it
 ends. Setting a switch turns `loop` off, and `loop: true` is refused while a switch is set. So
@@ -932,7 +959,8 @@ scene it now switches to, or null.
 | `layer`, `currentItem`, `items`, paging fields | The layer after the write, same shape as `livereacting_get_layer` |
 | `previousItemCount` | How many items the playlist held before this call |
 | `removedItemCount` | How many items this call removed. Zero when the list grew or stayed the same length |
-| `playbackReset` | Always `true`. The playlist restarts from the first item |
+| `playbackReset` | `true` when playback was not kept in place: always `true` without `keepPlayback` (the playlist starts again from the first item). With `keepPlayback: true` it is the opposite of `playbackKept` |
+| `playbackKept` | Present only with `keepPlayback: true`. `true` when the video on air (or, in a paused video playlist, the video it paused on) is still in the list and keeps its place, and when a paused audio playlist stays stopped. `false` when that video was removed, when the list was emptied, or when nothing was playing and the playlist was not started |
 | `synced` | Present only when the project has `autoSynch` on and a broadcast existed |
 | `warning` | Present only when `removedItemCount` is above zero. Names the numbers and tells you how to append properly |
 
@@ -941,7 +969,11 @@ were shown, so `previousItemCount` and `removedItemCount` are counted against th
 list.
 
 **Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`, `FILE_NOT_FOUND`, `FILES_NOT_USABLE`,
-`PROJECT_FILE_LIMIT_REACHED`, `ADPOINT_OVERLAP`, `INVALID_NEXT_SCENE` when
+`PROJECT_FILE_LIMIT_REACHED`, `ADPOINT_OVERLAP`. With `keepPlayback: true` also
+`PLAYLIST_ITEM_NOT_FOUND` when a `playlistItemId` is not in the playlist (`details.playlistItemIds`
+names it; read the layer again; if the ids come from a fresh read, the project has changes that
+are not synced to the running stream: call `livereacting_sync_stream`, then try again), and `PLAYLIST_ITEM_FILE_MISMATCH` when a `playlistItemId` is sent
+with another `fileId` than the item has. `INVALID_NEXT_SCENE` when
 `autoSwitchToSceneId` names a scene the project does not have, and `LOOP_NEXT_SCENE_CONFLICT`
 when you pass `loop: true` on a layer that auto-switches without also sending
 `autoSwitchToSceneId: null`. Sending `loop: true` together with a scene id is refused with
@@ -951,6 +983,115 @@ otherwise ignore the write and still answer 200. It does the same when you send 
 `fade` or `fadeDuration` for an audio playlist, or `crossfade` or `crossfadeDuration` for a
 video playlist. For `adPlaceholder` the other errors are `INVALID_FILE_TYPE` and
 `FILE_NOT_USABLE`.
+
+---
+
+#### `livereacting_edit_playlist`
+
+Add, remove or move videos in a video or audio playlist layer, also while the stream is
+running.
+
+**The video on air keeps playing.** Viewers see no restart. The tool writes with
+`keepPlayback: true` (see `livereacting_set_playlist`):
+
+- If you remove the video on air, the next video in the old order starts from its beginning.
+- A paused playlist, or a playlist that played to its end, stays as it is: nothing starts.
+  Start it in LiveReacting Studio. A video playlist stays on the same video, or on the next one
+  if that video was removed. An audio playlist stays stopped.
+- If nothing was playing and the playlist was not started (a playlist that is not on air), the
+  playback state is reset as in a write without `keepPlayback`. The items keep their ids, and
+  the playlist starts from the first item at the next stream.
+- With `autoSynch` off the change waits for the next sync (`livereacting_sync_stream`). After
+  the sync the video on air continues if it is still in the list. If it was removed, the
+  playlist starts from the first item.
+
+Send only the change, not the list. The tool reads the complete playlist itself and sends
+every item you do not name back unchanged: it keeps its `playlistItemId`, name, ad breaks,
+"Hide title on screen" mark, and the title and artist of a song. A 600-item playlist needs one
+call, not a read of every page.
+
+Item ids come from `livereacting_get_layer` (`items[].playlistItemId`; `currentItem` is on the
+first page). `currentItem` is the item marked as playing in the saved playlist, and it can lag
+a moment after a video change. To make a video play next, send `addAfter` with the
+`playlistItemId` of `currentItem`.
+
+The work runs in this order: remove, then move, then add. An old playlist can hold the same
+`playlistItemId` twice. The tool then removes or moves the first of those items, but the
+playing state stays with the copy that comes first in the new list, so if the other copy is on
+air the next video can start. To get unique ids, write the list once with
+`livereacting_set_playlist`.
+
+**Annotations** `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`.
+A repeat adds the videos a second time. After a timeout, read the layer with
+`livereacting_get_layer` and check the change before you call again. **Scope** `projects:write`.
+
+| Input | Type | Required | Meaning |
+|---|---|---|---|
+| `projectId` | id | yes | The project |
+| `layerId` | id | yes | A `videoPlaylist` or `audioPlaylist` layer |
+| `add` | array of files | no | New items, in play order. Same entry shape as `files` in `livereacting_create_scene_with_playlist`. Each gets a new `playlistItemId` |
+| `addAfter` | string | no | Put the new items after this `playlistItemId`, or `"start"` for the top of the list. Leave it out for the end |
+| `remove` | array of strings | no | The `playlistItemId` of each item to remove |
+| `move` | array of strings | no | The `playlistItemId` of each item to move, in the order they must play |
+| `moveAfter` | string | no | Put the moved items after this `playlistItemId`, or `"start"`. Leave it out for the end. It cannot be an item that the same call moves or removes |
+
+Send at least one of `add`, `remove` and `move`. `addAfter` cannot be an item that the same
+call removes. Files must have finished importing and encoding, and a playlist holds at most
+600 items.
+
+**Response.** It is small on purpose: it never holds the list.
+
+| Field | Meaning |
+|---|---|
+| `layerId` | The layer |
+| `itemTotal` | How many items the playlist holds now |
+| `added` | One `{ playlistItemId, fileId, index }` per new item. `index` is its place in the playlist, counted from 0 |
+| `removedCount` | How many items this call removed |
+| `movedCount` | How many items this call moved |
+| `playbackKept` | `true` when the video on air (or, in a paused video playlist, the video it paused on) is still in the list and keeps its place in time, and when a paused audio playlist stays stopped. `false` when that video was removed, when the list was emptied, or when nothing was playing and the playlist was not started |
+| `currentItem` | The item marked as playing after the write, in the shape of `livereacting_get_layer`, or null |
+| `synced` | Present only when the project has `autoSynch` on and a broadcast existed |
+
+With shuffle on, the change starts a new shuffle round after the video on air.
+
+**Errors** `PROJECT_NOT_FOUND`, `LAYER_NOT_FOUND`, `PLAYLIST_ITEM_NOT_FOUND` when an id is not
+in the playlist (`details.playlistItemIds` names it; read the layer again; if the ids come from
+a fresh read, call `livereacting_sync_stream` first), `FILE_NOT_FOUND`,
+`FILES_NOT_USABLE`, `PROJECT_FILE_LIMIT_REACHED`, `ADPOINT_OVERLAP`, and `VALIDATION_ERROR`
+when the layer has no playlist, when there is nothing to do (no `add`, `remove` or `move`),
+when an id is in both `remove` and `move`, when `addAfter` is an item that the call removes or
+`moveAfter` an item that it moves or removes, and when the list would hold more than 600 items.
+Nothing is changed when a call fails.
+
+**Example: add a video to play next.** Read the layer, take the id of the video on air from
+`currentItem`, and add the new video after it:
+
+```json
+{ "name": "livereacting_get_layer",
+  "arguments": { "projectId": "665f1c2e8a1b2c3d4e5f6a70", "layerId": "665f1c2e8a1b2c3d4e5f6a71" } }
+```
+
+The answer holds `"currentItem": { "playlistItemId": "665f1c2e8a1b2c3d4e5f6a72_1765790000000_3_512", ... }`.
+
+```json
+{ "name": "livereacting_edit_playlist",
+  "arguments": {
+    "projectId": "665f1c2e8a1b2c3d4e5f6a70",
+    "layerId": "665f1c2e8a1b2c3d4e5f6a71",
+    "add": [{ "fileId": "665f1c2e8a1b2c3d4e5f6a73" }],
+    "addAfter": "665f1c2e8a1b2c3d4e5f6a72_1765790000000_3_512" } }
+```
+
+```json
+{ "layerId": "665f1c2e8a1b2c3d4e5f6a71", "itemTotal": 356,
+  "added": [{ "playlistItemId": "665f1c2e8a1b2c3d4e5f6a73_1765790123456_4_77",
+              "fileId": "665f1c2e8a1b2c3d4e5f6a73", "index": 4 }],
+  "removedCount": 0, "movedCount": 0, "playbackKept": true,
+  "currentItem": { "playlistItemId": "665f1c2e8a1b2c3d4e5f6a72_1765790000000_3_512", "isPlaying": true, ... },
+  "synced": true }
+```
+
+The video on air plays to its end, then the new video plays.
 
 ---
 
@@ -1853,7 +1994,8 @@ These tools are not safe to repeat.
 |---|---|---|
 | `livereacting_start_stream` | Can create a duplicate broadcast attempt | Call `livereacting_get_stream_status`. `PREPARING` or `LIVE` means it worked. `OFFLINE` means it did not |
 | `livereacting_stop_stream` | Acts on a broadcast whose state you no longer know | Call `livereacting_get_stream_status` |
-| `livereacting_set_playlist` | Restarts playback and regenerates every `playlistItemId` | Call `livereacting_get_layer` |
+| `livereacting_set_playlist` | Restarts playback and regenerates every `playlistItemId` (with `keepPlayback: true`, it writes the same list again, but an item sent without `playlistItemId` gets a new id each time) | Call `livereacting_get_layer` |
+| `livereacting_edit_playlist` | Adds the videos a second time, or fails on an id that the first call removed | Call `livereacting_get_layer` and check the change |
 | `livereacting_import_media`, `livereacting_import_from_url` | Imports the same URL a second time, as a second file | Call `livereacting_list_media` and look for the file |
 | `livereacting_upload_file` | Opens a second upload; the first expires unused | Nothing to check: start the `PUT`s with the newest token |
 | `livereacting_schedule_stream` | Adds a second set of schedules, and a partly successful call already created some | Call `livereacting_get_project` with `includeScheduledLives` |
@@ -1902,7 +2044,8 @@ one response: `sceneTotal`, `scenesTruncated` and `scenesNotice` on
 **Read every page before you write a playlist.** `livereacting_set_playlist` replaces the
 whole list, so a write based on one page deletes the rest. The tool itself reads the
 complete array before writing, which is what makes `removedItemCount` honest, but it cannot
-know what you meant to keep.
+know what you meant to keep. `livereacting_edit_playlist` needs no full read: it takes only
+the change and keeps the rest itself.
 
 ### autoSynch and synced
 
@@ -1917,20 +2060,20 @@ runs do not reach viewers by themselves unless the project has `autoSynch` on.
   `livereacting_get_stream_status` report `unsyncedLive: true` while that is pending.
 
 Tools that change what is on air report the outcome in a `synced` field:
-`livereacting_activate_scene`, `livereacting_set_playlist`, `livereacting_set_titles`, `livereacting_add_layer`,
-`livereacting_create_scene_with_playlist`, and `livereacting_manage_scene` for `create` and
+`livereacting_activate_scene`, `livereacting_set_playlist`, `livereacting_edit_playlist`, `livereacting_set_titles`,
+`livereacting_add_layer`, `livereacting_create_scene_with_playlist`, and `livereacting_manage_scene` for `create` and
 `delete`.
 
 `synced: true` means the project has `autoSynch` on, a broadcast existed, and the change reached
 it. `synced: false` means it did not: nothing was running, `autoSynch` is off, or the sync was
 attempted and failed. The write itself succeeded in every case, so `synced: false` on a live
 project means the broadcast is running older content until you call `livereacting_sync_stream`.
-On `livereacting_set_playlist` and `livereacting_set_titles` the field is present only when the
+On `livereacting_set_playlist`, `livereacting_edit_playlist` and `livereacting_set_titles` the field is present only when the
 project has `autoSynch` on and there was a broadcast to sync with; with `autoSynch` off it is
 absent, not `false`.
 
 Which broadcasts count differs by tool. `livereacting_activate_scene`,
-`livereacting_set_playlist` and `livereacting_set_titles` also update a scheduled broadcast. `livereacting_manage_scene`,
+`livereacting_set_playlist`, `livereacting_edit_playlist` and `livereacting_set_titles` also update a scheduled broadcast. `livereacting_manage_scene`,
 `livereacting_add_layer` and `livereacting_create_scene_with_playlist` sync only a LIVE or
 PREPARING broadcast; for a project whose only broadcast is scheduled they report
 `synced: false`, and that is fine: these writes mark the project as changed, and a scheduled
@@ -1951,7 +2094,8 @@ were scheduled, by design. To change those too, cancel the schedules with
 
 `livereacting_set_playlist` replaces the whole playlist rather than merging into it, and it
 carries no version or hash. Two writers editing the same playlist at once will each
-overwrite the other, and both will be told they succeeded.
+overwrite the other, and both will be told they succeeded. `livereacting_edit_playlist` reads
+and writes the list in one call, so the gap is much shorter, but the same rule holds.
 
 This is by design, and it has two consequences worth stating plainly.
 
@@ -1998,7 +2142,8 @@ The line this server draws is between building content and operating a stream.
 
 **Authoring is limited.** `videoPlaylist`, `audioPlaylist` and `video` layers can be created.
 Afterwards `livereacting_set_playlist` changes the items and the playback settings of the two
-playlist types, and `livereacting_set_titles` changes the on-screen titles of all three. The
+playlist types, `livereacting_edit_playlist` adds, removes or moves items while the video on air
+keeps playing, and `livereacting_set_titles` changes the on-screen titles of all three. The
 file, loop and volume of a single `video` layer cannot be changed here. Text, image and interactive layers can only be built
 in the LiveReacting Studio, and they read back with an empty `settings` object, so only their
 type, name, position and flags are visible.
@@ -2036,7 +2181,10 @@ stream tool operates on any project, whatever its content.
 7. `livereacting_start_stream` with the project id.
 8. Poll `livereacting_get_stream_status` every 5 seconds until `status` is `LIVE`.
 
-To add the next day's content to the same channel, call
+To add a video to the running channel, call `livereacting_edit_playlist` with `add`. The
+video on air keeps playing. Send `addAfter` with the id of `currentItem` to make it play next.
+
+To add the next day's content to the same channel as a new scene, call
 `livereacting_create_scene_with_playlist` again on the same project. On a project that
 already has a scene it wires the previous scene to switch into the new one when its playlist
 ends. The previous scene must already hold a video playlist layer.
@@ -2150,10 +2298,10 @@ as `Details: {...}`, because some of those fields are the data the model needs t
 
 ### Codes with extra guidance
 
-Fifteen codes carry a sentence the REST API cannot give, because it is about how an agent
+Seventeen codes carry a sentence the REST API cannot give, because it is about how an agent
 should behave rather than about what went wrong. It follows the API's message as a new
 sentence. `FILE_NOT_USABLE` and `FILES_NOT_USABLE` share one sentence, so the table below has
-fourteen rows. `FEATURE_NOT_AVAILABLE` has none on purpose: each analytics refusal already names
+sixteen rows. `FEATURE_NOT_AVAILABLE` has none on purpose: each analytics refusal already names
 its own remedy.
 
 | Code | The guidance added |
@@ -2172,6 +2320,8 @@ its own remedy.
 | `UPLOAD_PROCESSING` | Wait 30 seconds and complete again with the same token; do not upload again |
 | `UPLOAD_INCOMPLETE` | Send the named parts again, each exactly its size, then complete again |
 | `UPLOAD_NOT_FOUND` | Check `livereacting_list_media` before starting a new upload |
+| `PLAYLIST_ITEM_NOT_FOUND` | Nothing was changed. Read the layer again with `livereacting_get_layer`, use the ids it returns now, and call again once. If the ids come from a fresh read, the project has changes that are not synced to the running stream: call `livereacting_sync_stream`, then try again |
+| `PLAYLIST_ITEM_FILE_MISMATCH` | Nothing was changed. Send each `playlistItemId` with the `fileId` that `livereacting_get_layer` returns for it |
 
 ### Every code a tool can surface
 
@@ -2221,6 +2371,8 @@ because it tells you how serious the failure is and whether a retry can help.
 | `NO_PLAYLIST_LAYER` | 400 | The previous scene holds no video playlist | Add one, or pass a different `previousSceneId` |
 | `ADPOINT_OVERLAP` | 400 | Two ad breaks overlap, or one starts past the end of the file or runs past it | Read the message and fix the timestamps |
 | `CONFLICT` | 409 | The previous layer changed during the call. Nothing was created | Read the scene and try again |
+| `PLAYLIST_ITEM_NOT_FOUND` | 409 | A `playlistItemId` is not in the playlist: the playlist changed since it was read, or the id is wrong. `details.playlistItemIds` names it. Nothing was changed. If the ids come from a fresh read, the project has changes that are not synced to the running stream | Read the layer again with `livereacting_get_layer` and use the ids it returns now. If the ids come from a fresh read, call `livereacting_sync_stream`, then try again |
+| `PLAYLIST_ITEM_FILE_MISMATCH` | 400 | A `playlistItemId` was sent with another `fileId` than its item has. Nothing was changed | Send each id with its own `fileId` |
 | `TRANSFER_IN_PROGRESS` | 409 | Another import is already running | Poll it, then import again |
 | `STORAGE_LIMIT_EXCEEDED` | 400 | The account is out of storage | The customer frees space or upgrades |
 | `IMPORT_FAILED` | 400 or 500 | 400: the direct link is not a usable media file (the reason is in the message). 500: the transfer service failed on a Drive, Dropbox or YouTube link | On 400, fix the link. On 500, try again |
@@ -2272,7 +2424,7 @@ same number.
 | Item | Value |
 |---|---|
 | Server name | `livereacting` |
-| Server version | `1.3.0` |
+| Server version | `1.4.0` |
 | Registry name | `com.livereacting/livereacting` |
 | Manifest | `server.json`, validated against the `2025-12-11` registry schema |
 

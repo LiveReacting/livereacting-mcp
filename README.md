@@ -179,7 +179,7 @@ TypeScript SDK speaks it.
 
 ## Tools
 
-31 tools in five toolsets. Every name is prefixed `livereacting_`, so one search in a
+32 tools in five toolsets. Every name is prefixed `livereacting_`, so one search in a
 client that defers tool loading finds the whole server.
 
 ### account
@@ -203,6 +203,7 @@ client that defers tool loading finds the whole server.
 | `create_scene_with_playlist` | A scene plus its video playlist in one call |
 | `add_layer` | Add one video playlist, audio playlist or single video layer to an existing scene |
 | `get_layer` | One layer, with its playlist truncated for context |
+| `edit_playlist` | Add, remove or move videos in a playlist; the video on air keeps playing |
 | `set_playlist` | Replace a playlist's contents |
 | `set_titles` | The on-screen titles of a playlist or video layer: style, colours, font, position, and the TV title cards |
 
@@ -290,9 +291,11 @@ your own budget on nothing.
 
 ## Things worth knowing before your agent surprises you
 
-**`set_playlist` replaces the whole playlist.** It is not an append. To add one video, read the
-layer first, then send the complete list back. The tool tells you when a write shrinks the
-playlist, but it will still do what you asked.
+**`set_playlist` replaces the whole playlist.** It is not an append, and by default the
+playlist starts again from the first video. To add, remove or move videos, use
+`edit_playlist`: it sends only the change, and the video on air keeps playing. To rewrite the
+whole list with `set_playlist`, read the layer first, then send the complete list back. The
+tool tells you when a write shrinks the playlist, but it will still do what you asked.
 
 **Starting and stopping a stream is not idempotent.** If a call times out, ask
 `get_stream_status` what happened. Do not retry — a retry can start a second attempt.
