@@ -3,7 +3,7 @@
   "name": "com.livereacting/livereacting",
   "title": "LiveReacting",
   "description": "Run a 24/7 live stream of pre-recorded videos, or live stream a recorded video at a set time.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "websiteUrl": "https://www.livereacting.com/mcp",
   "repository": {
     "url": "https://github.com/LiveReacting/livereacting-mcp",
@@ -16,7 +16,7 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer followed by your LiveReacting API key. Create the key at https://studio.livereacting.com/developer (paid plans include API access).",
+          "description": "Bearer followed by your LiveReacting API key. Create the key at https://studio.livereacting.com/developer (every plan includes API access).",
           "placeholder": "Bearer lr_...",
           "isRequired": true,
           "isSecret": true

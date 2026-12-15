@@ -18,7 +18,7 @@
       "LIVEREACTING_API_KEY": {
         "type": "string",
         "title": "LiveReacting API key",
-        "description": "Starts with lr_. Create one at https://studio.livereacting.com/developer (paid plans include API access)."
+        "description": "Starts with lr_. Create one at https://studio.livereacting.com/developer (every plan includes API access)."
       }
     },
     "required": ["LIVEREACTING_API_KEY"]

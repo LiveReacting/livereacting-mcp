@@ -1,6 +1,6 @@
 {
   "name": "livereacting",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Run a 24/7 live stream of pre-recorded videos, or live stream a recorded video at a set time. Build, multistream, schedule and check your LiveReacting streams from Gemini CLI.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
@@ -12,7 +12,7 @@
   "settings": [
     {
       "name": "LiveReacting API key",
-      "description": "Starts with lr_. Create one at https://studio.livereacting.com/developer (paid plans).",
+      "description": "Starts with lr_. Create one at https://studio.livereacting.com/developer (every plan includes API access).",
       "envVar": "LIVEREACTING_API_KEY",
       "sensitive": true
     }
